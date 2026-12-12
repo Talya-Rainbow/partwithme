@@ -1,12 +1,13 @@
 {
   "name": "partwithme-exe",
-  "version": "6.0.0",
+  "version": "7.0.0",
   "private": true,
-  "description": "Partwithme Magical Wonderland with ProStudio, playable party games, Mystery Manor investigation, a 3D social villa, capsule mini-games and a library",
+  "description": "Partwithme Magical Wonderland with ProStudio, playable party games, Mystery Manor statements, Would You Rather, host-selected party modes, a 3D social villa, capsule mini-games and a library",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "node --watch server.js",
+    "test:smoke": "node tests/server-smoke-test.js"
   },
   "engines": {
     "node": ">=18"

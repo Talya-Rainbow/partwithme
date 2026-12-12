@@ -9,7 +9,7 @@ const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 1_200_000 });
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules/three/build')));
-app.get('/health', (_, res) => res.json({ ok: true, game: 'Partwithme.exe', version: '6.0-mystery-investigation-prostudio' }));
+app.get('/health', (_, res) => res.json({ ok: true, game: 'Partwithme.exe', version: '7.0-lobby-mystery-would-you' }));
 
 const rooms = new Map();
 const villaVisitors = new Map();
@@ -22,7 +22,8 @@ const MODE_INFO = {
   mystery: { name: 'Murder Mystery', emoji: '🕵️', min: 3 },
   chapters: { name: 'The Missing Chapters', emoji: '📚', min: 3 },
   copycat: { name: 'Copycat Sketch', emoji: '🎨', min: 3 },
-  quiz: { name: 'Quiz Party', emoji: '🧠', min: 2 }
+  quiz: { name: 'Quiz Party', emoji: '🧠', min: 2 },
+  wouldyou: { name: 'Would You Rather', emoji: '🤔', min: 2 }
 };
 
 const MYSTERY_PLACES = [
@@ -61,6 +62,21 @@ const QUIZ_QUESTIONS = [
   { question: 'What direction does a compass needle point toward?', options: ['South','East','North','West'], correct: 2, explanation: 'A compass needle aligns with Earth’s magnetic field and points roughly north.' },
   { question: 'Which season usually comes after autumn?', options: ['Spring','Winter','Summer','Monsoon'], correct: 1, explanation: 'In the usual four-season cycle, winter follows autumn.' }
 ];
+const WOULD_YOU_QUESTIONS = [
+  { question: 'Which magical place would you visit for a whole day?', options: ['A floating library in the clouds', 'A glowing underwater city'] },
+  { question: 'Which helpful companion would you choose?', options: ['A tiny dragon that gives advice', 'A robot that builds anything'] },
+  { question: 'What would you rather have for a week?', options: ['A room that changes its theme every morning', 'A backpack with unlimited pockets'] },
+  { question: 'Which mystery would you investigate?', options: ['Who keeps leaving friendly notes?', 'Why does the old clock sometimes sing?'] },
+  { question: 'Which event would you attend?', options: ['A moonlight garden festival', 'A festival inside a giant tree'] },
+  { question: 'Which game world sounds more fun?', options: ['A city built on moving trains', 'A village where every house is a different season'] },
+  { question: 'Which creative power would you pick?', options: ['Bring your drawings to life', 'Turn stories into places you can explore'] },
+  { question: 'Which pet would you choose?', options: ['A miniature cloud that changes shape', 'A fox that can speak in riddles'] },
+  { question: 'Where would you spend a rainy afternoon?', options: ['A cosy café with board games', 'A huge museum with secret rooms'] },
+  { question: 'Which ability would be more useful?', options: ['Understand every language', 'Remember every book you read'] },
+  { question: 'Which door would you open?', options: ['A door covered in glowing stars', 'A door with music coming from behind it'] },
+  { question: 'What would you rather create with friends?', options: ['A ridiculous comedy movie', 'A mysterious adventure game'] }
+];
+
 function shuffle(items) {
   const copy = [...items];
   for (let i = copy.length - 1; i > 0; i--) {
@@ -90,7 +106,7 @@ function publicRoom(room) {
   const players = [...room.players.values()].map(p => ({
     id: p.id, name: p.name, avatar: p.avatar, color: p.color,
     ready: p.ready, connected: p.connected, score: p.score,
-    submitted: room.mode === 'chapters' ? Boolean(room.submissions[p.id]) : room.mode === 'copycat' ? (room.phase === 'playing' ? Boolean(room.drawings[p.id]) : Boolean(room.votes[p.id])) : room.mode === 'quiz' ? Boolean(room.quiz?.answers?.[p.id]) : (room.phase === 'voting' ? Boolean(room.votes[p.id]) : Boolean(room.discussionReady[p.id])),
+    submitted: room.mode === 'chapters' ? Boolean(room.submissions[p.id]) : room.mode === 'copycat' ? (room.phase === 'playing' ? Boolean(room.drawings[p.id]) : Boolean(room.votes[p.id])) : room.mode === 'quiz' ? Boolean(room.quiz?.answers?.[p.id]) : room.mode === 'wouldyou' ? Boolean(room.wouldYou?.answers?.[p.id]) : (room.phase === 'voting' ? Boolean(room.votes[p.id]) : Boolean(room.discussionReady[p.id])),
     discussionReady: Boolean(room.discussionReady[p.id])
   }));
   const result = room.phase === 'results' || room.phase === 'finished';
@@ -120,6 +136,21 @@ function publicRoom(room) {
     mysterySearches: room.mode === 'mystery' ? (room.mysterySearches || {}) : {},
     mysteryStage: room.mode === 'mystery' ? (room.mysteryStage || 'investigation') : null,
     mysterySketches,
+    mysteryStatements: room.mode === 'mystery' ? Object.entries(room.mysteryStatements || {}).map(([playerId, statement]) => ({
+      playerId, name: room.players.get(playerId)?.name || 'Player', avatar: room.players.get(playerId)?.avatar || '🙂',
+      keepsake: statement.keepsake, alibi: statement.alibi
+    })) : [],
+    mysteryDeduction: room.mode === 'mystery' && room.mysteryFound?.entryHall && room.mysteryFound?.clockTower
+      ? { keepsake: room.caseData?.culpritToken, lockedAlibi: room.caseData?.culpritAlibi } : null,
+    wouldYouCurrent: room.mode === 'wouldyou' && room.phase === 'playing' && room.wouldYou?.questions?.[room.wouldYou.index]
+      ? {
+          question: room.wouldYou.questions[room.wouldYou.index].question,
+          options: room.wouldYou.questions[room.wouldYou.index].options,
+          index: room.wouldYou.index, total: room.wouldYou.questions.length,
+          stage: room.wouldYou.stage, answeredCount: Object.keys(room.wouldYou.answers).length,
+          counts: room.wouldYou.stage === 'reveal' ? [0,1].map(choice => Object.values(room.wouldYou.answers).filter(a => a.choice === choice).length) : null,
+          lastReveal: room.wouldYou.lastReveal || null
+        } : null,
     quizCurrent: room.mode === 'quiz' && room.phase === 'playing' && room.quiz?.questions?.[room.quiz.index] ? { question: room.quiz.questions[room.quiz.index].question, options: room.quiz.questions[room.quiz.index].options, index: room.quiz.index, total: room.quiz.questions.length, answeredCount: Object.keys(room.quiz.answers).length, lastReveal: room.quiz.lastReveal || null } : null,
     votesSubmitted: room.phase === 'voting' ? Object.keys(room.votes).length : 0,
     chapterSubmissionsCount: Object.keys(room.submissions).length,
@@ -196,7 +227,7 @@ function newRoom(data, socket) {
     groupMessages: [], privateMessages: new Map(), muted: new Set(), reports: [],
     secrets: {}, submissions: {}, drawings: {}, votes: {}, discussionReady: {}, results: null,
     deadline: null, timer: null, countdownEndsAt: null, countdownTimer: null, caseData: null,
-    mysteryStage: null, mysteryFound: {}, mysterySearches: {}, mysterySketches: {}, quiz: null
+    mysteryStage: null, mysteryFound: {}, mysterySearches: {}, mysterySketches: {}, mysteryStatements: {}, quiz: null, wouldYou: null
   };
   rooms.set(code, room);
   socket.join(code); socket.data.room = code; socket.data.playerId = id;
@@ -222,12 +253,13 @@ function startGame(room) {
   const minimum = MODE_INFO[room.mode].min;
   if (people.length < minimum) return;
   room.phase = 'playing'; room.results = null; room.submissions = {}; room.drawings = {}; room.votes = {}; room.discussionReady = {}; room.secrets = {};
-  room.mysteryStage = null; room.mysteryFound = {}; room.mysterySearches = {}; room.mysterySketches = {}; room.quiz = null;
+  room.mysteryStage = null; room.mysteryFound = {}; room.mysterySearches = {}; room.mysterySketches = {}; room.mysteryStatements = {}; room.quiz = null; room.wouldYou = null;
   for (const player of people) { player.ready = false; }
 
   if (room.mode === 'mystery') startMystery(room, people);
   else if (room.mode === 'chapters') startChapters(room, people);
   else if (room.mode === 'quiz') startQuiz(room, people);
+  else if (room.mode === 'wouldyou') startWouldYou(room, people);
   else startCopycat(room, people);
   emitRoom(room);
 }
@@ -287,12 +319,12 @@ function startMystery(room, people) {
     let specialInfo = '';
     if (p.id === culprit.id) {
       role = 'THE CULPRIT';
-      instruction = 'You took the missing object. Your keepsake was left behind, and your alibi is the location that was locked. Keep your story believable. You can still help search and discuss.';
-      specialInfo = 'Try to explain away the evidence without revealing your secret role.';
+      instruction = 'You took the missing object. Your keepsake was left behind, and your alibi is the location that was locked. You may give the group a false public statement to protect your secret, but the evidence can expose a mismatch.';
+      specialInfo = 'Your objective: avoid being identified. Listen to what the others reveal and choose a believable story.';
     } else if (p.id === detective.id) {
       role = 'Detective';
-      instruction = 'You have an extra job: keep track of contradictions. Ask players about their keepsakes and alibis, then compare their answers with the evidence board.';
-      specialInfo = 'Detective tip: the physical clue and the clock record are designed to fit together. Neither one is the whole answer on its own.';
+      instruction = 'You have an extra job: keep track of contradictions. Ask players about their keepsakes and alibis, then compare their public statements with the evidence board.';
+      specialInfo = 'Detective tip: the keepsake clue and the locked-location clue are the two key clues. A matching keepsake AND impossible alibi point to the same person.';
     } else if (p.id === witness?.id) {
       role = 'Witness';
       instruction = 'You noticed something unusual near the scene. Share your observation when the group starts comparing stories.';
@@ -302,7 +334,8 @@ function startMystery(room, people) {
       role, instruction, specialInfo, time: caseTemplate.time,
       keepsake: tokenByPlayer[p.id],
       alibi: alibiByPlayer[p.id],
-      clue: `Your personal keepsake is a ${tokenByPlayer[p.id]}. Your alibi is that you were in ${alibiByPlayer[p.id]} at ${caseTemplate.time}. The culprit's alibi is not truthful.`
+      clue: `Your personal keepsake is a ${tokenByPlayer[p.id]}. Your alibi is that you were in ${alibiByPlayer[p.id]} at ${caseTemplate.time}. The culprit's alibi is not truthful.`,
+      mysteryChoices: { keepsakes: MYSTERY_TOKENS, alibis: MYSTERY_ALIBIS }
     };
     room.secrets[p.id] = secret;
     sendPrivate(p, 'game:private', secret);
@@ -311,6 +344,7 @@ function startMystery(room, people) {
   room.mysteryFound = {};
   room.mysterySearches = {};
   room.mysterySketches = {};
+  room.mysteryStatements = {};
   schedule(room, 120000, () => beginMysteryDiscussion(room));
 }
 
@@ -318,7 +352,7 @@ function beginMysteryDiscussion(room) {
   if (room.phase !== 'playing' || room.mode !== 'mystery' || room.mysteryStage !== 'investigation') return;
   room.mysteryStage = 'discussion';
   room.discussionReady = {};
-  schedule(room, 60000, () => beginMysteryVote(room));
+  schedule(room, 90000, () => beginMysteryVote(room));
   emitRoom(room);
 }
 
@@ -460,6 +494,48 @@ function finishCopycat(room) {
   };
   room.phase = 'results'; emitRoom(room);
 }
+function startWouldYou(room, people) {
+  for (const player of people) player.score = 0;
+  room.wouldYou = { questions: shuffle(WOULD_YOU_QUESTIONS).slice(0, 8), index: 0, answers: {}, stage: 'choice', recap: [], lastReveal: null };
+  schedule(room, 25000, () => revealWouldYou(room));
+}
+
+function revealWouldYou(room) {
+  if (room.phase !== 'playing' || room.mode !== 'wouldyou' || !room.wouldYou || room.wouldYou.stage !== 'choice') return;
+  clearRoomTimer(room);
+  const current = room.wouldYou.questions[room.wouldYou.index];
+  const counts = [0, 1].map(choice => Object.values(room.wouldYou.answers).filter(answer => answer.choice === choice).length);
+  room.wouldYou.stage = 'reveal';
+  room.wouldYou.lastReveal = { question: current.question, options: current.options, counts };
+  room.wouldYou.recap.push({ question: current.question, options: current.options, counts });
+  emitRoom(room);
+  schedule(room, 6500, () => advanceWouldYou(room));
+}
+
+function advanceWouldYou(room) {
+  if (room.phase !== 'playing' || room.mode !== 'wouldyou' || !room.wouldYou) return;
+  clearRoomTimer(room);
+  room.wouldYou.index += 1;
+  if (room.wouldYou.index >= room.wouldYou.questions.length) return finishWouldYou(room);
+  room.wouldYou.answers = {};
+  room.wouldYou.stage = 'choice';
+  schedule(room, 25000, () => revealWouldYou(room));
+  emitRoom(room);
+}
+
+function finishWouldYou(room) {
+  if (room.phase !== 'playing' || room.mode !== 'wouldyou' || !room.wouldYou) return;
+  clearRoomTimer(room);
+  const leaderboard = [...room.players.values()].map(player => ({ id: player.id, name: player.name, avatar: player.avatar, score: player.score || 0 }))
+    .sort((a,b) => b.score - a.score || a.name.localeCompare(b.name));
+  room.results = {
+    kind: 'wouldyou', headline: 'THE GROUP HAS MADE ITS CHOICES!',
+    leaderboard, recap: room.wouldYou.recap
+  };
+  room.phase = 'results';
+  emitRoom(room);
+}
+
 function pairKey(a, b) { return [a, b].sort().join(':'); }
 function activePlayer(room, id) { return room?.players.get(id); }
 function leaveRoom(socket, remove = false) {
@@ -473,7 +549,7 @@ function leaveRoom(socket, remove = false) {
     room.players.delete(playerId);
     room.tokens.forEach((id, token) => { if (id === playerId) room.tokens.delete(token); });
     room.muted.delete(playerId);
-    delete room.secrets[playerId]; delete room.submissions[playerId]; delete room.drawings[playerId]; delete room.votes[playerId]; delete room.mysterySearches[playerId]; delete room.mysterySketches[playerId];
+    delete room.secrets[playerId]; delete room.submissions[playerId]; delete room.drawings[playerId]; delete room.votes[playerId]; delete room.mysterySearches[playerId]; delete room.mysterySketches[playerId]; delete room.mysteryStatements[playerId]; if (room.wouldYou) delete room.wouldYou.answers[playerId];
   } else if (player) {
     player.connected = false; player.socketId = null;
   }
@@ -559,11 +635,35 @@ io.on('connection', socket => {
     if (COLORS.includes(data?.color)) player.color = data.color;
     emitRoom(room); callback?.({ ok: true });
   });
+  socket.on('room:set-mode', (modeValue, callback) => {
+    const room = rooms.get(socket.data.room);
+    if (!room || room.phase !== 'lobby' || room.hostId !== socket.data.playerId) {
+      return callback?.({ ok: false, error: 'Only the host can change the game before the round starts.' });
+    }
+    const mode = String(modeValue || '');
+    if (!MODE_INFO[mode]) return callback?.({ ok: false, error: 'That game mode is not available.' });
+    if (room.mode !== mode) {
+      clearCountdown(room, false);
+      room.mode = mode;
+      for (const player of room.players.values()) player.ready = false;
+      emitRoom(room);
+    }
+    callback?.({ ok: true, mode: room.mode });
+  });
   socket.on('player:ready', () => {
     const room = rooms.get(socket.data.room); const player = activePlayer(room, socket.data.playerId);
     if (!player || room.phase !== 'lobby') return;
     player.ready = !player.ready;
-    if (room.countdownEndsAt && !player.ready) clearCountdown(room, false);
+    if (room.countdownEndsAt && !player.ready) {
+      clearCountdown(room, false);
+      emitRoom(room);
+      return;
+    }
+    const people = connectedPlayers(room);
+    if (people.length >= MODE_INFO[room.mode].min && people.every(p => p.ready)) {
+      beginCountdown(room);
+      return;
+    }
     emitRoom(room);
   });
   socket.on('game:start', () => {
@@ -594,6 +694,21 @@ io.on('connection', socket => {
     if (connectedPlayers(room).every(p => room.quiz.answers[p.id])) advanceQuiz(room);
     else emitRoom(room);
   });
+  socket.on('wouldyou:answer', (choiceValue, callback) => {
+    const room = rooms.get(socket.data.room);
+    const id = socket.data.playerId;
+    const player = activePlayer(room, id);
+    if (!room || room.mode !== 'wouldyou' || room.phase !== 'playing' || !room.wouldYou || room.wouldYou.stage !== 'choice' || !player) {
+      return callback?.({ ok: false, error: 'This question is closed.' });
+    }
+    if (room.wouldYou.answers[id]) return callback?.({ ok: false, error: 'Your choice is already locked in.' });
+    const choice = Number(choiceValue);
+    if (!Number.isInteger(choice) || (choice !== 0 && choice !== 1)) return callback?.({ ok: false, error: 'Choose one of the two options.' });
+    room.wouldYou.answers[id] = { choice };
+    callback?.({ ok: true });
+    if (connectedPlayers(room).every(p => room.wouldYou.answers[p.id])) revealWouldYou(room);
+    else emitRoom(room);
+  });
   socket.on('mystery:investigate', (placeId, callback) => {
     const room = rooms.get(socket.data.room);
     const id = socket.data.playerId;
@@ -613,6 +728,22 @@ io.on('connection', socket => {
     if (Object.keys(room.mysteryFound).length >= MYSTERY_PLACES.length) beginMysteryDiscussion(room);
     else emitRoom(room);
   });
+  socket.on('mystery:statement', (data, callback) => {
+    const room = rooms.get(socket.data.room);
+    const id = socket.data.playerId;
+    const player = activePlayer(room, id);
+    if (!room || room.mode !== 'mystery' || room.phase !== 'playing' || room.mysteryStage !== 'discussion' || !player) {
+      return callback?.({ ok: false, error: 'Public statements are only open during the discussion.' });
+    }
+    const keepsake = String(data?.keepsake || '');
+    const alibi = String(data?.alibi || '');
+    if (!MYSTERY_TOKENS.includes(keepsake) || !MYSTERY_ALIBIS.includes(alibi)) {
+      return callback?.({ ok: false, error: 'Choose a keepsake and an alibi from the list.' });
+    }
+    room.mysteryStatements[id] = { keepsake, alibi, updatedAt: Date.now() };
+    callback?.({ ok: true });
+    emitRoom(room);
+  });
   socket.on('mystery:sketch', (dataUrl, callback) => {
     const room = rooms.get(socket.data.room);
     const id = socket.data.playerId;
@@ -629,6 +760,7 @@ io.on('connection', socket => {
   socket.on('mystery:ready', () => {
     const room = rooms.get(socket.data.room); const id = socket.data.playerId;
     if (!room || room.mode !== 'mystery' || room.phase !== 'playing' || room.mysteryStage !== 'discussion') return;
+    if (!room.mysteryStatements[id]) { socket.emit('game:error', 'Share your public statement before marking yourself ready to vote.'); return; }
     room.discussionReady[id] = true;
     if (connectedPlayers(room).every(p => room.discussionReady[p.id])) beginMysteryVote(room);
     else emitRoom(room);
@@ -724,4 +856,4 @@ io.on('connection', socket => {
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log(`Partwithme.exe v6 running on http://localhost:${PORT}`));
+server.listen(PORT, () => console.log(`Partwithme.exe v7 running on http://localhost:${PORT}`));

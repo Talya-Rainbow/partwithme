@@ -196,6 +196,11 @@ function createScene() {
   box(scene,[1.5,.95,.08],[-7.1,4.15,-7.59],mat('#e9d8bc'));
   const artStar=new THREE.Mesh(new THREE.OctahedronGeometry(.34),mat('#b08ddb',.4,{emissive:'#9d7ccb',emissiveIntensity:.4})); artStar.position.set(-7.1,4.15,-7.5); scene.add(artStar);
 
+  // A local Villa helper. Pip is an in-world guide, not another menu screen.
+  const pip = createCharacter('Pip the Owl', '🦉', '#d39a62', false);
+  pip.position.set(2.7, 0, -2.15); pip.scale.setScalar(.82); scene.add(pip);
+  pip.userData.leftArm.rotation.z = -.12;
+
   player = createCharacter(visitorInfo.name, visitorInfo.avatar, visitorInfo.color, true); player.position.set(0,0,6.2); scene.add(player);
   colliders.push({x:0,z:4.5,r:1.55},{x:7.1,z:2.6,r:.85},{x:7.15,z:-.55,r:.8},{x:-7.65,z:-1,r:.85},{x:-5.3,z:-3.8,r:.65},{x:-4.65,z:-.15,r:.8},{x:5.1,z:-6.6,r:1.1});
 }
@@ -220,9 +225,11 @@ function nearestTarget() {
     {id:'arcade',x:7.1,z:2.6,r:1.7,prompt:'Play Star Catcher at the arcade',action:()=>window.Partwithme?.openMiniGame()},
     {id:'capsules',x:7.15,z:-.55,r:1.65,prompt:'Turn the Lucky Capsule Machine',action:()=>window.Partwithme?.openArcade?.()},
     {id:'books',x:-7.65,z:-1,r:1.7,prompt:'Choose a book and read it',action:()=>window.Partwithme?.openLibrary?.()},
-    {id:'studio',x:-4.65,z:-.15,r:1.7,prompt:'Draw and animate in ProStudio',action:()=>window.Partwithme?.openStudio?.()}
+    {id:'studio',x:-4.65,z:-.15,r:1.7,prompt:'Draw and animate in ProStudio',action:()=>window.Partwithme?.openStudio?.()},
+    {id:'pip',x:2.7,z:-2.15,r:1.8,prompt:'Ask Pip the Owl for a helpful tip',action:()=>window.Partwithme?.villaGuideTalk?.()}
   ];
-  return targets.find(t=>Math.hypot(p.x-t.x,p.z-t.z)<t.r)||null;
+  const nearbyVisitor=[...visitors.entries()].map(([id,group])=>({id,x:group.position.x,z:group.position.z,r:1.45,prompt:`Wave hello to ${group.userData.name}`,action:()=>{socket?.emit('villa:emote',{emote:'wave'});window.Partwithme?.showToast?.(`You waved hello to ${group.userData.name}!`);}})).find(t=>Math.hypot(p.x-t.x,p.z-t.z)<t.r);
+  return targets.find(t=>Math.hypot(p.x-t.x,p.z-t.z)<t.r)||nearbyVisitor||null;
 }
 function sitDown(){
   if(player.userData.sittingUntil>Date.now()) return;

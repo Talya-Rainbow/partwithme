@@ -158,3 +158,51 @@ h1,h2,h3,p{margin-top:0}h1,h2,h3,strong{font-family:'Space Grotesk','DM Sans',sa
 .quiz-score-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:0 0 14px}.quiz-player-score{display:grid;grid-template-columns:30px 1fr;column-gap:7px;align-items:center;padding:9px;background:#fff;border:1px solid #eeeaf3;border-radius:12px}.quiz-player-score .suspect-avatar{grid-row:1/4;width:30px;height:30px;font-size:16px}.quiz-player-score strong{font-size:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.quiz-player-score b{font-size:10px;color:#7f68c8}.quiz-player-score small{font-size:7px;color:#a09aaa}.quiz-last-reveal{padding:12px 15px;background:#f0fbf5;border:1px solid #d9eee2;border-radius:13px;margin-bottom:13px}.quiz-last-reveal .kicker{font-size:7px;color:#5c9b78}.quiz-last-reveal>strong{display:block;font-size:13px;color:#397451;margin:4px 0}.quiz-last-reveal p{font-size:9px;color:#648472;line-height:1.5;margin:0 0 5px}.quiz-last-reveal small{font-size:8px;color:#8b9f91}.quiz-question-panel{padding:22px;margin-bottom:15px}.quiz-question-top{display:flex;justify-content:space-between;align-items:center;gap:10px}.quiz-question-top .kicker{font-size:7px}.quiz-progress-label{font-size:8px;color:#928ba1}.quiz-question-panel .quiz-progress-track{margin:10px 0 22px;height:7px}.quiz-question-panel h2{font-size:clamp(20px,3vw,29px);line-height:1.25;margin:0 0 20px;color:#383149}.quiz-answer-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.quiz-answer{display:flex;align-items:center;gap:12px;text-align:left;padding:13px;border:1px solid #e9e4f1;border-radius:12px;background:#fff;min-height:60px;transition:.15s}.quiz-answer:not(:disabled):hover{border-color:#9883e0;background:#f9f6ff;transform:translateY(-1px)}.quiz-answer>span{width:29px;height:29px;flex:0 0 29px;border-radius:9px;background:#f0edfa;color:#7762bd;display:grid;place-items:center;font-size:10px;font-weight:900}.quiz-answer strong{font-size:11px;color:#4c465b}.quiz-answer:disabled{opacity:.72}.quiz-answer-status{text-align:center;font-size:9px;color:#8e879c;margin:13px 0 0}.quiz-results-panel{padding:20px}.quiz-leaderboard{display:grid;gap:8px;margin:13px 0 25px}.quiz-leader-row{display:flex;align-items:center;gap:10px;padding:10px;border-radius:11px;background:#faf9fc;border:1px solid #eeeaf3}.quiz-leader-row.winner{background:#fff9e9;border-color:#f2e3b4}.quiz-rank{width:27px;text-align:center;font-size:12px;font-weight:900;color:#8274a8}.quiz-leader-row .suspect-avatar{width:33px;height:33px;flex:0 0 33px;font-size:18px}.quiz-leader-row strong{font-size:11px;flex:1}.quiz-leader-row>b{font-size:11px;color:#705cba}.quiz-results-panel h3{font-size:14px;margin:20px 0 10px}.quiz-recap-list{display:grid;gap:8px;margin-bottom:18px}.quiz-recap-list article{padding:11px;border:1px solid #eeeaf3;border-radius:11px}.quiz-recap-list article>span{display:block;color:#9585c6;font-size:7px;font-weight:900;letter-spacing:.8px;margin-bottom:4px}.quiz-recap-list article>strong{font-size:10px}.quiz-correct-answer{font-size:9px;color:#43845e;font-weight:800;margin:5px 0}.quiz-recap-list article>small{font-size:8px;color:#8b8598;line-height:1.5}
 @media(max-width:560px){.quiz-answer-grid{grid-template-columns:1fr}.quiz-question-panel{padding:15px}.quiz-player-score{min-width:0}}
 
+
+
+/* v7: host-selected modes and automatic-ready lobby */
+.lobby-mode-control{display:grid;gap:8px;margin:18px 0 14px;padding:14px;border:1px solid rgba(137,112,164,.2);border-radius:16px;background:rgba(247,241,250,.75)}
+.lobby-mode-control label{font-size:10px;letter-spacing:.14em;font-weight:800;color:#88759b}
+.lobby-mode-control select,.mystery-statement-form select{width:100%;min-width:0;border:1px solid #d8c9e1;border-radius:11px;padding:11px 12px;background:#fff;color:#44364f;font:inherit;font-weight:700}
+.lobby-mode-control select:disabled{opacity:.75;cursor:not-allowed}
+.lobby-mode-control small{font-size:11px;color:#877b91}
+.host-mode-control{border-color:rgba(139,114,232,.42);background:#f6f2ff}
+/* v7: Murder Mystery is a deduction game first; artwork is optional and folded away. */
+.mystery-optional-drawing{margin-top:18px;border:1px dashed #cdbfdb;border-radius:16px;background:rgba(255,255,255,.56);overflow:hidden}
+.mystery-optional-drawing>summary{cursor:pointer;padding:14px 16px;font-weight:800;color:#76638d;list-style:none}
+.mystery-optional-drawing>summary::-webkit-details-marker{display:none}
+.mystery-optional-drawing[open]>summary{border-bottom:1px solid #e8deed}
+.mystery-optional-drawing .mystery-sketch-panel{border:0;margin:0;box-shadow:none}
+.mystery-discussion-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:18px;align-items:start}
+.mystery-statement-form{display:grid;gap:12px;padding:14px;margin:14px 0;border-radius:14px;background:#f8f4fb}
+.mystery-statement-form label{display:grid;gap:6px;font-size:12px;font-weight:800;color:#776786}
+.mystery-statement-confirmed{margin:14px 0;padding:12px;border-radius:12px;background:#edf7ef;color:#39764d;font-weight:700;font-size:13px}
+.mystery-statement-board{margin-top:18px}
+.mystery-statement-card{padding:12px;margin:10px 0;border:1px solid #e6ddea;border-radius:13px;background:#fff}
+.mystery-statement-card>div{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.mystery-statement-card p{margin:4px 0;font-size:12px;color:#74677d}
+.mystery-statement-card p b{color:#44364f}
+.statement-flag{display:inline-block;margin-left:4px;padding:3px 6px;border-radius:7px;background:#fff0d8;color:#94622b;font-size:10px;font-style:normal;font-weight:800}
+.mystery-key-clue-note{margin-top:14px;padding:12px;border-radius:12px;background:#fff5df;color:#8b6735;font-size:12px;line-height:1.5}
+.mystery-ready-area{margin-top:18px;padding-top:14px;border-top:1px solid #eee6f1}
+@media(max-width:850px){.mystery-discussion-grid{grid-template-columns:1fr}}
+/* v7: Would You Rather */
+.wouldyou-question-panel,.wouldyou-reveal-panel,.wouldyou-results-panel{padding:clamp(18px,3vw,28px)}
+.wouldyou-question-panel h2,.wouldyou-reveal-panel h2{font-family:Georgia,serif;font-size:clamp(25px,4vw,38px);line-height:1.2;margin:18px 0 22px;color:#43344f}
+.wouldyou-choice-grid,.wouldyou-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.wouldyou-choice{min-height:150px;padding:18px;border:2px solid #ded2e8;border-radius:18px;background:linear-gradient(140deg,#fff,#f6f0fc);display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:16px;text-align:left;color:#493b56;cursor:pointer;transition:transform .16s,border-color .16s}
+.wouldyou-choice:hover:not(:disabled){transform:translateY(-3px);border-color:#a48bd4}
+.wouldyou-choice:disabled{opacity:.62;cursor:default}
+.wouldyou-choice span{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:#e8def8;color:#765fa5;font-weight:900}
+.wouldyou-choice strong{font-family:Georgia,serif;font-size:20px;line-height:1.25}
+.wouldyou-player-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px;color:#81728f;font-size:12px}
+.wouldyou-result-option{padding:14px;border:1px solid #e7ddec;border-radius:14px;background:#fff;display:grid;gap:10px}
+.wouldyou-result-option strong{line-height:1.35;color:#493b56}
+.wouldyou-result-option b{font-size:12px;color:#7c6b8a}
+.wouldyou-result-bar{height:10px;background:#eee8f3;border-radius:20px;overflow:hidden}
+.wouldyou-result-bar i{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#a38bd7,#7fbbac)}
+.wouldyou-recap-row{padding:16px 0;border-bottom:1px solid #eee5f0}
+.wouldyou-recap-row>span{font-size:10px;letter-spacing:.12em;color:#9a83ae;font-weight:900}
+.wouldyou-recap-row>strong{display:block;margin:7px 0 10px;color:#483951;font-family:Georgia,serif;font-size:18px}
+.wouldyou-recap-row p{margin:5px 0;color:#776b82;font-size:13px}
+@media(max-width:600px){.wouldyou-choice-grid,.wouldyou-results{grid-template-columns:1fr}.wouldyou-choice{min-height:115px}}
