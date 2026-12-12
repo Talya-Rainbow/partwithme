@@ -1,51 +1,122 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#211b3d"><title>Partwithme.exe</title>
-<link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#17162b">
+  <meta name="description" content="Partwithme — make something ridiculous together.">
+  <title>Partwithme.exe — Party Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="bg-orb orb-a"></div><div class="bg-orb orb-b"></div>
-<header><a class="brand" href="#"><span class="brand-icon">✳</span> Partwithme<span class="dot">.exe</span></a><span class="online"><i></i> LIVE PARTY NETWORK</span></header>
-<main>
-<section id="home" class="screen active">
-  <div class="hero">
-    <div class="eyebrow">✦ THE INTERNET'S MOST UNPREDICTABLE PARTY ✦</div>
-    <h1>Make a plan.<br><span>Break the plan.</span></h1>
-    <p class="intro">Secret moves. Strange events. Questionable teamwork.<br>One room. A whole lot of plot twists.</p>
-    <div class="home-card">
-      <label for="playerName">YOUR DISPLAY NAME</label>
-      <input id="playerName" maxlength="18" placeholder="e.g. NoodleWizard" autocomplete="nickname">
-      <div class="home-actions"><button id="createBtn" class="primary">✦ Create a room</button><button id="showJoin" class="secondary">Join a room</button></div>
-      <div id="joinPanel" class="join-panel hidden"><label for="roomCode">ROOM CODE</label><input id="roomCode" maxlength="5" placeholder="ABCDE" class="code-input"><button id="joinBtn" class="primary">Join party →</button></div>
-      <p id="homeError" class="error"></p>
-    </div>
-    <div class="feature-row"><span>🎭 SECRET DECISIONS</span><span>🌀 CHAOTIC EVENTS</span><span>🏆 FRIENDLY RIVALRY</span></div>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#home" aria-label="Partwithme home"><span class="brand-mark">✳</span><span>partwithme<span class="brand-exe">.exe</span></span></a>
+      <div class="sidebar-label">WORKSPACE</div>
+      <nav class="main-nav" aria-label="Main navigation">
+        <button class="nav-item active" data-page="home"><span class="nav-icon">⌂</span> Home</button>
+        <button class="nav-item" data-page="friends"><span class="nav-icon">♧</span> Friends <span class="nav-tag">PREVIEW</span></button>
+        <button class="nav-item" data-page="messages"><span class="nav-icon">▤</span> Messages</button>
+        <button class="nav-item" data-page="avatar"><span class="nav-icon">◉</span> My avatar</button>
+        <button class="nav-item" data-page="gallery"><span class="nav-icon">▧</span> Gallery</button>
+      </nav>
+      <div class="sidebar-spacer"></div>
+      <div class="profile-mini">
+        <div class="profile-avatar" id="miniAvatar">🦊</div>
+        <div class="profile-details"><strong id="miniName">Mystery Guest</strong><small>LOCAL PROFILE</small></div>
+        <button class="icon-button" data-page="avatar" aria-label="Edit profile">⚙</button>
+      </div>
+      <div class="sidebar-foot"><span class="status-dot"></span> PRIVATE ROOM PLAY <span class="version">v2.0</span></div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="topbar-left"><span class="crumb">PARTY STUDIO</span><span class="crumb-separator">/</span><span id="topbarPage">Home</span></div>
+        <div class="topbar-right"><button id="returnToParty" class="return-party hidden">↗ Return to party</button><span class="network-status"><i></i> GAME SERVER READY</span><button class="top-avatar" data-page="avatar" id="topAvatar">🦊</button></div>
+      </header>
+
+      <section class="page active" id="page-home">
+        <div class="hero-panel">
+          <div class="hero-copy">
+            <div class="kicker"><span class="sparkle">✦</span> YOUR CREW. YOUR CHAOS. YOUR STORY.</div>
+            <h1>Make something<br><em>ridiculous</em> together.</h1>
+            <p>Draw it. Suspect everyone. Write a story that makes no sense. Every party becomes its own little universe.</p>
+            <div class="hero-actions"><button class="button button-primary" id="heroCreate">Create a party <span>↗</span></button><button class="button button-ghost" id="heroJoin">Join with a code</button></div>
+            <div class="hero-note"><span class="live-pulse"></span> Real-time rooms · Computer + mobile</div>
+          </div>
+          <div class="hero-art" aria-hidden="true">
+            <div class="art-card art-card-back"><span>🎲</span><b>CHAOS</b><small>unexpected plot</small></div>
+            <div class="art-card art-card-mid"><span>🎨</span><b>CREATE</b><small>make it together</small></div>
+            <div class="art-card art-card-front"><span>🕵️</span><b>WHO DID IT?</b><small>trust nobody 👀</small></div>
+            <div class="art-orbit orbit-a"></div><div class="art-orbit orbit-b"></div><span class="floating-star star-a">✦</span><span class="floating-star star-b">✧</span>
+          </div>
+        </div>
+
+        <div class="section-heading"><div><span class="kicker">PICK YOUR ADVENTURE</span><h2>Choose a game mode</h2></div><span class="section-aside">3 playable modes in this build</span></div>
+        <div class="mode-grid" id="modeGrid">
+          <button class="mode-card selected" data-mode="mystery"><span class="mode-emoji mystery-emoji">🕵️</span><span class="mode-label">SOCIAL DEDUCTION</span><strong>Murder Mystery</strong><small>Private roles, secret clues, suspicious messages and one big vote.</small><span class="mode-bottom"><span>3–12 players</span><span>↗</span></span></button>
+          <button class="mode-card" data-mode="chapters"><span class="mode-emoji chapters-emoji">📚</span><span class="mode-label">COLLABORATIVE WRITING</span><strong>The Missing Chapters</strong><small>Each player skips their assigned chapter and writes the other two. Reveal the chaos.</small><span class="mode-bottom"><span>3–12 players</span><span>↗</span></span></button>
+          <button class="mode-card" data-mode="copycat"><span class="mode-emoji copycat-emoji">🎨</span><span class="mode-label">DRAWING + GUESSING</span><strong>Copycat Sketch</strong><small>Draw another player's avatar. Someone gets the same target twice. Find the copycat.</small><span class="mode-bottom"><span>3–12 players</span><span>↗</span></span></button>
+        </div>
+
+        <div class="home-bottom-grid">
+          <div class="join-card">
+            <div class="join-card-icon">⌁</div><div class="join-card-copy"><span class="kicker">ALREADY HAVE A ROOM CODE?</span><strong>Jump into a party</strong><small>Enter the five-character code your friend shared.</small></div>
+            <div class="join-controls"><input id="joinCode" maxlength="5" placeholder="ABCDE" aria-label="Room code"><button class="button button-dark" id="joinRoomButton">Join →</button></div>
+            <p id="homeError" class="error-text"></p>
+          </div>
+          <div class="safety-card"><div class="safety-icon">🛡️</div><div><strong>Play with people you know</strong><p>Rooms are private and code-based in this build. Public player search is not enabled.</p></div></div>
+        </div>
+      </section>
+
+      <section class="page" id="page-lobby">
+        <div class="page-heading-row"><div><span class="kicker">YOUR PARTY IS FORMING</span><h1>Waiting room<span class="accent-dot">.</span></h1></div><button class="button button-secondary" id="leaveLobby">← Leave room</button></div>
+        <div class="room-banner"><div><span class="kicker">ROOM CODE · SHARE WITH YOUR FRIENDS</span><strong class="room-code" id="roomCodeDisplay">-----</strong></div><button class="button button-light" id="copyRoomCode">Copy code ⧉</button><div class="room-banner-decoration">✳</div></div>
+        <div class="lobby-layout">
+          <div class="panel players-panel"><div class="panel-title-row"><div><span class="kicker">THE CREW</span><h2>Players <span id="playerCount">0</span><small>/ 12</small></h2></div><span class="tiny-status"><i></i> LIVE</span></div><div id="lobbyPlayers" class="player-list"></div><div class="lobby-actions"><button class="button button-secondary" id="readyButton">I'm ready ✓</button><button class="button button-primary hidden" id="startButton">Start the game ↗</button><p id="lobbyHint" class="hint-text"></p></div></div>
+          <div class="panel lobby-mode-panel"><div class="mode-panel-art" id="lobbyModeArt">🕵️</div><span class="kicker">TODAY'S GAME</span><h2 id="lobbyModeName">Murder Mystery</h2><p id="lobbyModeDescription">Someone in the room is hiding a secret. Can you solve the case?</p><div class="rule-list"><div><span>01</span> Everyone presses Ready.</div><div><span>02</span> The host starts the game.</div><div><span>03</span> Follow your private instructions.</div></div><div class="host-note">HOST CONTROLS THE START</div></div>
+        </div>
+        <div class="room-chat-inline" id="lobbyChatMount"></div>
+      </section>
+
+      <section class="page" id="page-game">
+        <div class="game-heading"><div><span class="kicker" id="gameKicker">GAME IN PROGRESS</span><h1 id="gameTitle">The case begins<span class="accent-dot">.</span></h1><p id="gameSubtitle">Keep your secret close.</p></div><div class="game-heading-actions"><div class="game-timer-card"><span>TIME LEFT</span><strong id="gameTimer">--</strong><small id="gamePhaseLabel">DISCUSSION</small></div><button class="leave-game" id="leaveGame">Leave room</button></div></div>
+        <div id="gameContent" class="game-content"></div>
+        <div id="gameChatMount" class="game-chat-mount"></div>
+      </section>
+
+      <section class="page" id="page-friends">
+        <div class="page-heading-row"><div><span class="kicker">YOUR PEOPLE</span><h1>Friends<span class="accent-dot">.</span></h1><p class="page-lead">A place to find your crew and start a game together.</p></div><div class="preview-pill">FEATURE PREVIEW</div></div>
+        <div class="friends-hero panel"><div class="friends-illustration">👋</div><div><h2>Your crew, one click away.</h2><p>The friends hub is designed, but persistent accounts and friend requests are not connected yet. For now, invite people you know with a private room code.</p><button class="button button-primary" id="friendCreateRoom">Create an invite-only room ↗</button></div></div>
+        <div class="two-info-grid"><div class="panel info-tile"><span class="tile-icon">🔐</span><h3>Google sign-in next</h3><p>Google authentication needs an OAuth project and secure server configuration. This build does not ask for or store Google passwords.</p><span class="tile-status">NOT CONNECTED YET</span></div><div class="panel info-tile"><span class="tile-icon">🛡️</span><h3>Safety before public play</h3><p>Public discovery and stranger DMs stay off until account protection, reporting, blocking and active moderation are ready.</p><span class="tile-status">PRIVATE ROOMS ONLY</span></div></div>
+      </section>
+
+      <section class="page" id="page-messages">
+        <div class="page-heading-row"><div><span class="kicker">SAY SOMETHING</span><h1>Messages<span class="accent-dot">.</span></h1><p class="page-lead">Group chat and private messages with people in your current party.</p></div></div>
+        <div class="panel messages-empty"><div class="empty-chat-icon">💬</div><h2>No active party chat yet</h2><p>Join or create a private room to chat with the group or message individual players.</p><button class="button button-primary" data-page="home">Find a party ↗</button></div>
+      </section>
+
+      <section class="page" id="page-avatar">
+        <div class="page-heading-row"><div><span class="kicker">YOUR LITTLE INTERNET SELF</span><h1>Make it you<span class="accent-dot">.</span></h1><p class="page-lead">Your avatar appears in lobbies, chats and drawing rounds.</p></div></div>
+        <div class="avatar-editor-layout"><div class="panel avatar-preview-panel"><span class="kicker">LIVE PREVIEW</span><div class="avatar-preview" id="avatarPreview">🦊</div><strong id="avatarPreviewName">Mystery Guest</strong><small>PARTWITHME PLAYER</small><div class="avatar-preview-note">Your look is saved on this device.</div></div><div class="panel avatar-controls"><label class="field-label" for="profileName">DISPLAY NAME</label><input id="profileName" maxlength="18" placeholder="Your player name"><span class="field-label">CHOOSE YOUR AVATAR</span><div class="avatar-picker" id="avatarPicker"></div><span class="field-label">PICK A COLOR</span><div class="color-picker" id="colorPicker"></div><button class="button button-primary" id="saveProfile">Save my avatar ✓</button><p id="profileNotice" class="hint-text">This is a local profile for the current build. Account sync comes later.</p></div></div>
+      </section>
+
+      <section class="page" id="page-gallery">
+        <div class="page-heading-row"><div><span class="kicker">MADE BY YOUR CREW</span><h1>My gallery<span class="accent-dot">.</span></h1><p class="page-lead">Save stories and drawings from your favorite sessions.</p></div><button class="button button-ghost" id="clearGallery">Clear gallery</button></div>
+        <div id="galleryGrid" class="gallery-grid"><div class="panel gallery-empty"><span>🖼️</span><h2>Your gallery is waiting</h2><p>Finish a story or drawing game and save the result here.</p></div></div>
+      </section>
+
+      <footer class="app-footer"><span>PARTWITHME.EXE <b>·</b> PARTY STUDIO</span><span>Make memories. Not trouble. ✦</span></footer>
+    </main>
   </div>
-  <div class="how"><div><b>01</b><strong>Gather your people</strong><small>Share a five-letter room code.</small></div><div><b>02</b><strong>Make secret moves</strong><small>Everyone gets their own decision.</small></div><div><b>03</b><strong>See what happens</strong><small>Your choices change the party.</small></div></div>
-</section>
-<section id="lobby" class="screen">
-  <div class="section-top"><span class="eyebrow">YOUR PARTY IS FORMING</span><span class="pill">● PRIVATE ROOM</span></div>
-  <h2>Waiting room<span class="accent">.</span></h2>
-  <div class="room-code-card"><div><small>SHARE THIS CODE WITH FRIENDS</small><strong id="displayCode">-----</strong></div><button id="copyCode" class="copy">Copy code</button></div>
-  <div class="lobby-grid"><div class="panel"><div class="panel-heading"><strong>Players <span id="playerCount">0</span>/12</strong><span class="muted">THE CREW</span></div><div id="playerList" class="player-list"></div></div>
-  <div class="panel rules"><span class="eyebrow">HOW TO PLAY</span><h3>Five rounds.<br>Zero guarantees.</h3><p>Each round gives everyone a private decision. The group outcome is revealed, then everyone votes on how to handle the twist.</p><div class="rule-chip">⚡ Host starts when all are ready</div><button id="readyBtn" class="secondary wide">I'm ready ✓</button><button id="startBtn" class="primary wide hidden">Start the chaos →</button></div></div>
-  <p id="lobbyError" class="error"></p>
-  <button id="leaveBtn" class="text-button">← Leave room</button>
-</section>
-<section id="game" class="screen">
-  <div class="game-top"><span id="roundLabel" class="pill">ROUND 1 / 5</span><span id="phaseLabel" class="eyebrow">SECRET PHASE</span><span id="timerLabel" class="timer">45</span></div>
-  <div class="game-card"><div id="typeLabel" class="type-label">MYSTERY</div><h2 id="roundTitle">The Missing Mooncake</h2><p id="roundStory" class="story"></p><div id="secretArea"></div></div>
-  <div id="eventBox" class="event-box hidden"></div>
-  <div id="revealArea" class="panel hidden"></div>
-  <div id="resultsArea" class="results hidden"></div>
-</section>
-<section id="finish" class="screen">
-  <div class="finish-card"><div class="trophy">🏆</div><div class="eyebrow">SESSION COMPLETE</div><h1>PARTY<br><span>OVER.</span></h1><p id="winnerText">The chaos has settled. For now.</p><div id="finalScores" class="final-scores"></div><button id="againBtn" class="primary wide">Play again ↻</button><button id="homeBtn" class="text-button">Back to home</button></div>
-</section>
-</main>
-<footer><span>PARTWITHME.EXE <small>v1.0 · MADE FOR YOUR CREW</small></span><span>Be kind. Be weird. Have fun.</span></footer>
-<div id="toast" class="toast"></div>
-<script src="/socket.io/socket.io.js"></script><script src="app.js"></script>
-</body></html>
+  <aside id="roomChatDock" class="room-chat-dock is-hidden collapsed"></aside>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="modalMount"></div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

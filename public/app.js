@@ -1,40 +1,365 @@
+'use strict';
 const socket = io();
 const $ = id => document.getElementById(id);
-let me=null, room=null, secretPrompt=null, chosen=false, countdown=null;
-const screens=["home","lobby","game","finish"];
-function show(id){screens.forEach(s=>$(s).classList.toggle("active",s===id));}
-function toast(msg){$("toast").textContent=msg;$("toast").classList.add("show");setTimeout(()=>$("toast").classList.remove("show"),2400);}
-function name(){return $("playerName").value.trim().slice(0,18)||"Mystery Guest";}
-function saveSeat(code,token){sessionStorage.setItem("pwm_seat",JSON.stringify({code,token}));}
-function clearSeat(){sessionStorage.removeItem("pwm_seat");}
-function request(event,data){return new Promise(resolve=>socket.emit(event,data,resolve));}
-$("createBtn").onclick=async()=>{const res=await request("room:create",{name:name()});if(!res?.ok)return $("homeError").textContent="Could not create a room. Try again.";me=res;saveSeat(res.code,res.token);$("homeError").textContent="";show("lobby");};
-$("showJoin").onclick=()=>$("joinPanel").classList.toggle("hidden");
-$("joinBtn").onclick=joinRoom;
-$("roomCode").addEventListener("keydown",e=>{if(e.key==="Enter")joinRoom();});
-async function joinRoom(){const res=await request("room:join",{name:name(),code:$("roomCode").value});if(!res?.ok){$("homeError").textContent=res?.error||"Could not join room.";return;}me=res;saveSeat(res.code,res.token);$("homeError").textContent="";show("lobby");}
-$("copyCode").onclick=async()=>{try{await navigator.clipboard.writeText(room.code);toast("Room code copied!");}catch{toast("Your room code is "+room.code);}};
-$("readyBtn").onclick=()=>socket.emit("player:ready");
-$("startBtn").onclick=()=>socket.emit("game:start");
-$("leaveBtn").onclick=()=>{socket.emit("room:leave");clearSeat();me=null;room=null;show("home");};
-$("againBtn").onclick=()=>socket.emit("game:again");
-$("homeBtn").onclick=()=>{socket.emit("room:leave");clearSeat();me=null;room=null;show("home");};
-socket.on("connect",async()=>{const raw=sessionStorage.getItem("pwm_seat");if(!raw)return;try{const seat=JSON.parse(raw);const res=await request("room:reconnect",seat);if(res?.ok){me={...res,token:seat.token};toast("Reconnected to your party!");}else{clearSeat();}}catch{clearSeat();}});
-socket.on("room:update",r=>{room=r;if(r.phase==="lobby")renderLobby();else if(r.phase==="playing"||r.phase==="voting")renderGame();else if(r.phase==="results")renderResults();else if(r.phase==="finished")renderFinish();});
-socket.on("secret:prompt",p=>{secretPrompt=p;chosen=!!p.alreadyChosen;renderGame();});
-socket.on("decision:locked",d=>{chosen=true;renderGame();toast("Secret decision locked in.");});
-socket.on("group:reveal",data=>{const area=$("revealArea");area.classList.remove("hidden");area.innerHTML="<h3>Everyone's secret is out 👀</h3>"+data.decisions.map(x=>`<div class="reveal-row"><b>${esc(x.name)}</b><span>${esc(x.decision)}</span></div>`).join("");$("eventBox").textContent="⚡ "+data.event;$("eventBox").classList.remove("hidden");});
-socket.on("game:error",msg=>toast(msg));
-function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-function renderLobby(){show("lobby");$("displayCode").textContent=room.code;$("playerCount").textContent=room.players.length;
-$("playerList").innerHTML=room.players.map(p=>`<div class="player"><span class="avatar">${p.avatar}</span><span class="player-name">${esc(p.name)} ${p.id===room.hostId?'<span class="host-tag">HOST</span>':''}</span><span class="player-state">${p.connected?(p.ready?"READY ✓":"WAITING"):"OFFLINE"}</span></div>`).join("");
-const self=room.players.find(p=>p.id===me?.playerId);$("readyBtn").textContent=self?.ready?"Cancel ready":"I'm ready ✓";$("startBtn").classList.toggle("hidden",room.hostId!==me?.playerId);$("lobbyError").textContent="";}
-function renderGame(){show("game");$("roundLabel").textContent=`ROUND ${room.round} / ${room.maxRounds}`;$("phaseLabel").textContent=room.phase==="playing"?"SECRET PHASE":"GROUP VOTE";$("typeLabel").textContent=room.roundInfo?.type||"PARTY";$("roundTitle").textContent=room.roundInfo?.title||"The plot thickens";$("roundStory").textContent=room.roundInfo?.story||"The group is deciding what happens next.";
-$("secretArea").innerHTML="";
-if(room.phase==="playing"&&secretPrompt){$("secretArea").innerHTML=`<div class="secret-title">${esc(room.roundInfo.task)}</div><div class="choice-grid">${secretPrompt.choices.map(c=>`<button class="choice" data-choice="${esc(c.key)}" ${chosen?"disabled":""}><b>${esc(c.key)}</b><span>${esc(c.description)}</span></button>`).join("")}</div>${chosen?'<div class="locked">✓ Your choice is locked. Keep it secret…</div>':""}`;
-document.querySelectorAll("[data-choice]").forEach(b=>b.onclick=async()=>{const res=await request("decision:submit",b.dataset.choice);if(!res?.ok)toast(res?.error||"Could not submit.");});}
-if(room.phase==="voting"){$("secretArea").innerHTML=`<div class="secret-title">The group has revealed its moves. How should the crew handle the twist?</div><div class="choice-grid">${[["TEAM","Stick together"],["RISK","Take the risky route"],["TRUST","Trust the strange clue"]].map(c=>`<button class="choice" data-vote="${c[0]}"><b>${c[0]}</b><span>${c[1]}</span></button>`).join("")}</div><p class="muted">${room.votes} votes submitted</p>`;document.querySelectorAll("[data-vote]").forEach(b=>b.onclick=async()=>{const res=await request("vote:submit",b.dataset.vote);if(!res?.ok)toast(res?.error||"Could not vote.");else{b.disabled=true;b.classList.add("selected");toast("Vote locked in.");}});}
-if(room.phase==="playing"&&room.roundInfo?.deadline)startTimer(room.roundInfo.deadline);else if(room.phase==="voting")startTimer(Date.now()+30000);$("eventBox").classList.toggle("hidden",room.phase!=="voting");}
-function startTimer(deadline){clearInterval(countdown);const tick=()=>{$("timerLabel").textContent=Math.max(0,Math.ceil((deadline-Date.now())/1000));};tick();countdown=setInterval(tick,500);}
-function renderResults(){show("game");clearInterval(countdown);$("phaseLabel").textContent="ROUND RESULTS";$("secretArea").innerHTML="";$("eventBox").classList.add("hidden");const res=room.results||{};$("resultsArea").classList.remove("hidden");$("resultsArea").innerHTML=`<h3>${esc(res.headline||"The results are in!")}</h3><p>${esc(res.event||"The group made it through another twist.")}</p><p>Shared outcome: <b>${esc(res.groupChoice||"—")}</b> · ${res.matching||0} players matched the leading move.</p>${(res.scores||[]).map(s=>`<div class="score-row"><span>${s.avatar} ${esc(s.name)}</span><b>${s.score} pts</b></div>`).join("")}${room.hostId===me?.playerId?'<button id="nextBtn" class="primary wide">Next round →</button>':'<p>Waiting for the host to start the next round…</p>'}`;$("nextBtn")?.addEventListener("click",()=>socket.emit("game:next"));}
-function renderFinish(){show("finish");clearInterval(countdown);const scores=room.results?.scores||[];$("winnerText").textContent=scores.length?`${scores[0].name} leads the scoreboard with ${scores[0].score} points!`:"The chaos has settled."; $("finalScores").innerHTML=scores.map((s,i)=>`<div class="score-row"><span>${["🥇","🥈","🥉"][i]||"⭐"} ${s.avatar} ${esc(s.name)}</span><b>${s.score} pts</b></div>`).join("");$("againBtn").classList.toggle("hidden",room.hostId!==me?.playerId);}
+const pages = ['home','lobby','game','friends','messages','avatar','gallery'];
+const AVATARS = ['🦊','🐸','🐼','🐙','🐝','🦄','🐧','🐱','🐰','🐲','🦉','🐨','🐯','🐵','🐻‍❄️','🐹'];
+const COLORS = ['#8b72e8','#ed8eae','#60b7b0','#e6a24d','#6597d8','#db7b69','#88a96d','#a77cc7'];
+const MODES = {
+  mystery: { name:'Murder Mystery', emoji:'🕵️', description:'Someone in the room is hiding a secret. Can you solve the case?', min:3 },
+  chapters: { name:'The Missing Chapters', emoji:'📚', description:'Each player leaves one assigned chapter blank and writes the other two.', min:3 },
+  copycat: { name:'Copycat Sketch', emoji:'🎨', description:'Draw another player’s avatar. Someone has the same target twice. Find the copycat.', min:3 }
+};
+let profile = loadProfile();
+let me = null;
+let room = null;
+let selectedMode = 'mystery';
+let secretData = null;
+let activePage = 'home';
+let activeChat = 'group';
+let chatOpen = false;
+let chatCache = { group: [], private: {} };
+let countdown = null;
+let lastRenderedPhase = '';
+let lastMessageCount = 0;
+let gallery = loadGallery();
+
+function loadProfile(){
+  try { return { name:'Mystery Guest', avatar:'🦊', color:COLORS[0], ...JSON.parse(localStorage.getItem('pwm_profile') || '{}') }; }
+  catch { return { name:'Mystery Guest', avatar:'🦊', color:COLORS[0] }; }
+}
+function saveProfile(){ localStorage.setItem('pwm_profile', JSON.stringify(profile)); updateProfileBits(); }
+function loadGallery(){ try { return JSON.parse(localStorage.getItem('pwm_gallery') || '[]'); } catch { return []; } }
+function saveGallery(){ localStorage.setItem('pwm_gallery', JSON.stringify(gallery.slice(0,20))); }
+function esc(value){ return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function showToast(message){ const toast=$('toast'); toast.textContent=message; toast.classList.add('show'); clearTimeout(showToast.timer); showToast.timer=setTimeout(()=>toast.classList.remove('show'),2600); }
+function showPage(page){
+  if (!pages.includes(page)) return;
+  activePage=page;
+  pages.forEach(p=>$(`page-${p}`).classList.toggle('active',p===page));
+  document.querySelectorAll('[data-page]').forEach(el=>el.classList.toggle('active',el.dataset.page===page));
+  $('returnToParty').classList.toggle('hidden',!room || page==='lobby' || page==='game');
+  const names={home:'Home',lobby:'Your room',game:'Game in progress',friends:'Friends',messages:'Messages',avatar:'My avatar',gallery:'Gallery'};
+  $('topbarPage').textContent=names[page]||'Home';
+  if(page==='avatar') renderAvatarEditor();
+  if(page==='gallery') renderGallery();
+  if(page==='messages') renderMessagesPage();
+  if(page==='lobby' || page==='game') renderChatDock();
+  if(page!=='lobby' && page!=='game') hideChatDock();
+}
+function emitAck(event,data){ return new Promise(resolve=>socket.emit(event,data,resolve)); }
+function updateProfileBits(){
+  $('miniAvatar').textContent=profile.avatar; $('topAvatar').textContent=profile.avatar;
+  $('miniName').textContent=profile.name; $('avatarPreview').textContent=profile.avatar;
+  $('avatarPreview').style.setProperty('--player-color', profile.color);
+  $('avatarPreviewName').textContent=profile.name;
+}
+function saveSeat(code,token){ sessionStorage.setItem('pwm_seat', JSON.stringify({code,token})); }
+function clearSeat(){ sessionStorage.removeItem('pwm_seat'); }
+function profilePayload(){ return {name:profile.name,avatar:profile.avatar,color:profile.color}; }
+function selectedModeSetup(mode){
+  selectedMode=mode;
+  document.querySelectorAll('.mode-card').forEach(card=>card.classList.toggle('selected',card.dataset.mode===mode));
+}
+
+// Navigation and home screen
+for(const item of document.querySelectorAll('[data-page]')) item.addEventListener('click',()=>showPage(item.dataset.page));
+document.querySelectorAll('.mode-card').forEach(card=>card.addEventListener('click',()=>selectedModeSetup(card.dataset.mode)));
+$('heroCreate').addEventListener('click',createRoom);
+$('heroJoin').addEventListener('click',()=>{ $('joinCode').focus(); $('joinCode').scrollIntoView({behavior:'smooth',block:'center'}); });
+$('joinRoomButton').addEventListener('click',joinRoom);
+$('joinCode').addEventListener('keydown',e=>{if(e.key==='Enter')joinRoom();});
+$('friendCreateRoom').addEventListener('click',()=>{selectedModeSetup('mystery');createRoom();});
+$('leaveLobby').addEventListener('click',leaveCurrentRoom);
+$('leaveGame').addEventListener('click',leaveCurrentRoom);
+$('returnToParty').addEventListener('click',()=>{if(room)showPage(room.phase==='lobby'?'lobby':'game');});
+$('readyButton').addEventListener('click',()=>socket.emit('player:ready'));
+$('startButton').addEventListener('click',()=>socket.emit('game:start'));
+$('copyRoomCode').addEventListener('click',copyRoomCode);
+$('saveProfile').addEventListener('click',saveAvatar);
+$('clearGallery').addEventListener('click',()=>{ if(confirm('Clear all saved gallery items on this device?')){gallery=[];saveGallery();renderGallery();} });
+
+async function createRoom(){
+  $('homeError').textContent='';
+  const res=await emitAck('room:create',{...profilePayload(),mode:selectedMode});
+  if(!res?.ok){$('homeError').textContent=res?.error||'Could not create the room. Please try again.';return;}
+  me=res; saveSeat(res.code,res.token); room=null; secretData=null; chatCache={group:[],private:{}}; activeChat='group'; chatOpen=false;
+  showPage('lobby'); showToast('Your party is ready. Share the room code!');
+}
+async function joinRoom(){
+  $('homeError').textContent='';
+  const code=$('joinCode').value.trim().toUpperCase();
+  if(code.length!==5){$('homeError').textContent='Enter the five-character room code.';return;}
+  const res=await emitAck('room:join',{...profilePayload(),code});
+  if(!res?.ok){$('homeError').textContent=res?.error||'Could not join that room.';return;}
+  me=res; saveSeat(res.code,res.token); secretData=null; chatCache={group:[],private:{}}; activeChat='group'; chatOpen=false; showPage('lobby');
+}
+async function copyRoomCode(){
+  if(!room?.code)return;
+  try{await navigator.clipboard.writeText(room.code);showToast('Room code copied!');}
+  catch{showToast(`Room code: ${room.code}`);}
+}
+function leaveCurrentRoom(){
+  socket.emit('room:leave'); clearSeat(); me=null; room=null; secretData=null; clearInterval(countdown); hideChatDock(); showPage('home'); showToast('You left the room.');
+}
+
+socket.on('connect',async()=>{
+  const raw=sessionStorage.getItem('pwm_seat'); if(!raw)return;
+  try{
+    const seat=JSON.parse(raw); const res=await emitAck('room:reconnect',seat);
+    if(res?.ok){me={...res,token:seat.token};showToast('You rejoined your party!');}
+    else{clearSeat();me=null;showToast('Your old room is no longer available.');}
+  }catch{clearSeat();}
+});
+socket.on('disconnect',()=>showToast('Connection paused. Reconnecting…'));
+socket.on('room:update',next=>{
+  const oldPhase=room?.phase; const oldMode=room?.mode; room=next;
+  if(room.phase==='lobby'){
+    if(activePage!=='lobby')showPage('lobby');
+    renderLobby();
+  } else {
+    if(activePage!=='game')showPage('game');
+    if(oldPhase===room.phase && oldMode===room.mode && room.mode==='copycat' && room.phase==='playing'){
+      updateDrawingProgress();
+    } else if(oldPhase===room.phase && oldMode===room.mode && room.mode==='chapters' && room.phase==='playing'){
+      updateChapterProgress();
+    } else renderGame();
+  }
+  if(room.groupMessages)chatCache.group=room.groupMessages.slice();
+  $('returnToParty').classList.toggle('hidden',activePage==='lobby'||activePage==='game');
+  if(activePage==='lobby'||activePage==='game')renderChatDock();
+});
+socket.on('game:private',data=>{secretData=data; if(room && room.phase==='playing'){showPage('game');renderGame();}});
+socket.on('game:error',message=>showToast(message));
+socket.on('chat:history',data=>{
+  chatCache.group=data.group||[]; chatCache.private={};
+  for(const msg of data.privateMessages||[]){
+    const other=msg.fromId===me?.playerId?msg.threadId:msg.fromId;
+    (chatCache.private[other] ||= []).push(msg);
+  }
+  renderChatDock();
+});
+socket.on('chat:message',message=>{
+  if(message.direct){(chatCache.private[message.threadId] ||= []).push(message);}
+  else chatCache.group.push(message);
+  const before=lastMessageCount;lastMessageCount++;
+  renderChatDock();
+  if(!chatOpen && message.fromId!==me?.playerId)showToast(`New message from ${message.fromName}`);
+});
+socket.on('chat:muted',()=>showToast('The room host muted chat for this session.'));
+socket.on('moderation:report',report=>showToast(`A chat report was sent to you: ${report.reason}`));
+
+// Lobby
+function renderLobby(){
+  if(!room)return;
+  $('roomCodeDisplay').textContent=room.code;
+  $('playerCount').textContent=room.players.length;
+  const mode=MODES[room.mode]||MODES.mystery;
+  $('lobbyModeName').textContent=mode.name; $('lobbyModeArt').textContent=mode.emoji;
+  $('lobbyModeDescription').textContent=mode.description;
+  $('lobbyPlayers').innerHTML=room.players.map(p=>`<div class="player-row"><div class="player-avatar" style="--player-color:${esc(p.color)}">${esc(p.avatar)}</div><div class="player-ident"><strong>${esc(p.name)} ${p.id===room.hostId?'<span class="host-label">HOST</span>':''}</strong><small>${p.connected?(p.ready?'READY':'IN THE ROOM'):'RECONNECTING…'}</small></div><span class="player-status ${p.ready?'ready':''}">${p.connected?(p.ready?'✓ READY':'● HERE'):'○ AWAY'}</span></div>`).join('');
+  const self=room.players.find(p=>p.id===me?.playerId);
+  $('readyButton').textContent=self?.ready?'Cancel ready':'I’m ready ✓';
+  $('startButton').classList.toggle('hidden',room.hostId!==me?.playerId);
+  $('lobbyHint').textContent=`${room.players.filter(p=>p.ready&&p.connected).length} of ${room.players.filter(p=>p.connected).length} players ready · Minimum ${mode.min} players`;
+  renderChatDock();
+}
+
+// Game rendering
+function renderGame(){
+  if(!room)return;
+  clearInterval(countdown);
+  const mode=MODES[room.mode]||MODES.mystery;
+  $('gameKicker').textContent=`${mode.emoji} ${mode.name.toUpperCase()}`;
+  $('gameTitle').textContent=mode.name;
+  $('gameSubtitle').textContent=room.phase==='results'?'The reveal is here.':room.phase==='voting'?'Time to make your final choice.':'Follow your private instructions and have fun.';
+  $('gamePhaseLabel').textContent=room.phase==='playing'?(room.mode==='mystery'?'DISCUSSION':room.mode==='chapters'?'WRITING':'DRAWING'):room.phase==='voting'?'VOTING':'REVEAL';
+  if(room.deadline)startTimer(room.deadline);else $('gameTimer').textContent='—';
+  if(room.mode==='mystery')renderMystery();
+  else if(room.mode==='chapters')renderChapters();
+  else renderCopycat();
+  bindReplay();
+  lastRenderedPhase=room.phase;
+  renderChatDock();
+}
+function startTimer(deadline){
+  clearInterval(countdown);
+  const tick=()=>{
+    const seconds=Math.max(0,Math.ceil((deadline-Date.now())/1000));
+    $('gameTimer').textContent=`${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;
+  };
+  tick();countdown=setInterval(tick,250);
+}
+function gameIntro(icon,title,desc){return `<div class="game-intro"><div class="game-intro-icon">${icon}</div><div><span class="kicker">YOUR MISSION</span><h2>${title}</h2><p>${desc}</p></div></div>`;}
+function roleClass(role){return String(role||'').toLowerCase().replace(/[^a-z]+/g,'-');}
+function renderMystery(){
+  const content=$('gameContent');
+  if(room.phase==='playing'){
+    const s=secretData||{};
+    const alreadyReady=Boolean(room.players.find(p=>p.id===me?.playerId)?.discussionReady);
+    content.innerHTML=`${gameIntro('🕯️','A mystery is unfolding','A fictional case, secret roles and a room full of suspicious people.')}
+      <div class="game-columns"><div class="panel mission-panel"><span class="kicker">YOUR SECRET ROLE</span><div class="role-badge ${roleClass(s.role)}">${esc(s.role||'Waiting for your role…')}</div><h3>Your private note</h3><p>${esc(s.clue||'Your role and clue will appear here privately.')}</p><div class="clue-strip">💡 ${esc(s.instruction||'Keep your eyes open and compare stories.')}</div><div class="discussion-box"><strong>Discuss with the group</strong><p>Use the chat bubble in the corner. You can send a group message or privately message another player.</p><button class="button button-primary" id="readyToVote" ${alreadyReady?'disabled':''}>${alreadyReady?'Ready — waiting…':'I’m ready to vote →'}</button><small>${room.phaseInfo?.discussionReady||0} players ready to vote</small></div></div>
+      <div class="panel case-panel"><span class="kicker">THE CASE FILE</span><div class="case-stamp">CASE Nº ${room.code}</div><h3>The missing keepsake</h3><p>A treasured object has vanished from a strange old building. Everyone has a reason to be curious, and one player knows more than they are saying.</p><div class="case-sketch">🔍 <span>CLUES ARE NOT ALWAYS THE WHOLE STORY</span></div><div class="case-tip">Keep your messages playful and in-character. The mystery is fictional.</div></div></div>`;
+    if(!alreadyReady)$('readyToVote').addEventListener('click',()=>{socket.emit('mystery:ready');$('readyToVote').disabled=true;$('readyToVote').textContent='Ready! Waiting for everyone…';});
+  } else if(room.phase==='voting'){
+    const alreadyVoted=room.players.find(p=>p.id===me?.playerId)?.submitted;
+    content.innerHTML=`${gameIntro('🗳️','Who do you suspect?','Choose the player you think is hiding the biggest secret. You cannot change your vote.')}
+      <div class="panel voting-panel"><span class="kicker">YOUR FINAL ACCUSATION</span><div class="suspect-grid">${room.players.filter(p=>p.id!==me?.playerId).map(p=>`<button class="suspect-card" data-suspect="${p.id}" ${alreadyVoted?'disabled':''}><span class="suspect-avatar" style="--player-color:${esc(p.color)}">${esc(p.avatar)}</span><strong>${esc(p.name)}</strong><small>SELECT SUSPECT</small></button>`).join('')}</div><p class="hint-text">${room.votesSubmitted||0} votes submitted.</p></div>`;
+    content.querySelectorAll('[data-suspect]').forEach(btn=>btn.addEventListener('click',async()=>{const res=await emitAck('mystery:vote',btn.dataset.suspect);if(!res?.ok)showToast(res?.error||'Vote failed.');else{content.querySelectorAll('[data-suspect]').forEach(b=>b.disabled=true);showToast('Your accusation is locked in.');}}));
+  } else if(room.phase==='results'){
+    const result=room.results||{};
+    content.innerHTML=`<div class="result-hero ${result.caught?'result-good':'result-chaos'}"><span class="result-symbol">${result.caught?'🏆':'🫣'}</span><span class="kicker">CASE CLOSED</span><h2>${esc(result.headline||'The mystery is over')}</h2><p>${result.caught?'The group found the culprit!':'The culprit escaped the group vote this time.'}</p></div><div class="panel reveal-panel"><span class="kicker">THE BIG REVEAL</span><div class="culprit-card"><span>🕵️</span><div><small>THE MYSTERY CULPRIT WAS</small><strong>${esc(result.culpritName||'Unknown')}</strong></div></div><p>${esc(result.clue||'The clues were revealed.')}</p><h3>How everyone voted</h3><div class="vote-recap">${(result.votes||[]).map(v=>`<div><span>${esc(v.voter)}</span><b>→ ${esc(v.targetName)}</b></div>`).join('')}</div><button class="button button-secondary" id="saveMystery">Save case file ♡</button>${hostReplayButton()}</div>`;
+    $('saveMystery').addEventListener('click',()=>saveToGallery('Murder Mystery Case File',`${result.headline||''}\nThe culprit was ${result.culpritName||'unknown'}.\n${result.clue||''}\n\n${(result.votes||[]).map(v=>`${v.voter} voted for ${v.targetName}`).join('\n')}`));
+  }
+}
+function renderChapters(){
+  const content=$('gameContent');
+  if(room.phase==='playing'){
+    const skip=Number.isInteger(secretData?.skipSection)?secretData.skipSection:0;
+    const labels=['The Beginning','The Middle','The Ending'];
+    const existing=room.players.find(p=>p.id===me?.playerId)?.submitted;
+    content.innerHTML=`${gameIntro('📚','The Missing Chapters','Everyone gets a different section number. Your number is the one you leave blank — write the OTHER TWO!')}
+      <div class="prompt-card"><span class="kicker">THE STORY STARTING POINT</span><p>A tiny door appears in the back of an ordinary refrigerator. It has a brass handle, a note that says “PLEASE KNOCK”, and something on the other side is knocking back.</p></div>
+      <div class="chapter-assignment"><span class="assignment-number">${skip+1}</span><div><span class="kicker">YOUR ASSIGNED NUMBER</span><strong>Leave Section ${skip+1} blank.</strong><small>${esc(secretData?.instruction||'Write the other two sections.')}</small></div></div>
+      <div class="chapter-form">${labels.map((label,i)=>`<label class="chapter-field ${i===skip?'chapter-skipped':''}"><span><b>SECTION ${i+1}</b><strong>${label}</strong>${i===skip?'<em>YOUR ASSIGNED SECTION · LEAVE BLANK</em>':''}</span><textarea id="chapter${i+1}" maxlength="1200" placeholder="${i===skip?'This section is not yours to write…':`Write ${label.toLowerCase()} here…`}" ${i===skip||existing?'disabled':''}></textarea></label>`).join('')}</div>
+      <div class="submit-row"><button class="button button-primary" id="submitChapters" ${existing?'disabled':''}>Submit my two chapters ↗</button><span id="chapterStatus" class="hint-text">${existing?'Your writing is locked in. Waiting for the other authors…':`${Object.keys(room.submissions||{}).length} players submitted`}</span></div>`;
+    if(!existing)$('submitChapters').addEventListener('click',async()=>{
+      const data={section1:$('chapter1').value,section2:$('chapter2').value,section3:$('chapter3').value};
+      const res=await emitAck('chapters:submit',data);if(!res?.ok){showToast(res?.error||'Please check your chapters.');return;}
+      $('submitChapters').disabled=true;$('chapterStatus').textContent='Submitted! Waiting for the other authors…';
+      ['chapter1','chapter2','chapter3'].forEach(id=>$(id).disabled=true);
+    });
+  } else if(room.phase==='results'){
+    const submissions=room.results?.contributions||{};
+    const labels=['The Beginning','The Middle','The Ending'];
+    const sections=labels.map((label,i)=>{
+      const key=`section${i+1}`;
+      const entries=Object.entries(submissions).filter(([,v])=>v.content?.[key]);
+      return `<div class="compiled-chapter"><div class="compiled-chapter-head"><span>0${i+1}</span><div><small>CHAPTER ${i+1}</small><h3>${label}</h3></div></div>${entries.length?entries.map(([,v])=>`<article class="chapter-contribution"><small>BY ${esc(v.name)}</small><p>${esc(v.content[key])}</p></article>`).join(''):'<p class="muted-text">Nobody wrote this chapter.</p>'}</div>`;
+    }).join('');
+    content.innerHTML=`<div class="result-hero result-good"><span class="result-symbol">📖</span><span class="kicker">THE BIG REVEAL</span><h2>Look what you wrote together.</h2><p>Every writer left one chapter out. Now all the different versions are here.</p></div><div class="panel story-result"><div class="story-prompt-final"><span class="kicker">ORIGINAL STORY PROMPT</span><p>${esc(room.results?.prompt||'')}</p></div>${sections}<button class="button button-primary" id="saveStory">Save story to my gallery ♡</button>${hostReplayButton()}</div>`;
+    $('saveStory').addEventListener('click',()=>saveToGallery('The Missing Chapters',labels.map((l,i)=>`${l}\n\n${Object.values(submissions).map(v=>v.content?.[`section${i+1}`]).filter(Boolean).join('\n\n---\n\n')}`).join('\n\n====================\n\n')));
+  }
+}
+function updateChapterProgress(){
+  const status=$('chapterStatus'); if(status)status.textContent=`${Object.keys(room.submissions||{}).length} players submitted`;
+}
+function renderCopycat(){
+  const content=$('gameContent');
+  if(room.phase==='playing'){
+    const submitted=room.players.find(p=>p.id===me?.playerId)?.submitted;
+    content.innerHTML=`${gameIntro('🎨','Draw your assigned avatar','Everyone has a secret drawing target. One target has been given to two people. Find the player who copied!')}
+      <div class="drawing-assignment"><div class="target-avatar" style="--player-color:${esc(secretData?.targetColor||profile.color)}">${esc(secretData?.targetAvatar||'❔')}</div><div><span class="kicker">YOUR SECRET REFERENCE</span><strong>${esc(secretData?.targetName||'Waiting for assignment…')}</strong><p>${esc(secretData?.instruction||'Draw the avatar you were assigned.')}</p></div><span class="secret-stamp">PRIVATE</span></div>
+      <div class="panel drawing-panel"><div class="drawing-toolbar"><div class="tool-colors"><button class="draw-color active" data-color="#25243a" style="--swatch:#25243a" aria-label="Dark ink"></button><button class="draw-color" data-color="#e85e7b" style="--swatch:#e85e7b" aria-label="Pink"></button><button class="draw-color" data-color="#4c9c91" style="--swatch:#4c9c91" aria-label="Teal"></button><button class="draw-color" data-color="#658ddd" style="--swatch:#658ddd" aria-label="Blue"></button><button class="draw-color" data-color="#e5a13f" style="--swatch:#e5a13f" aria-label="Yellow"></button><button class="draw-color" data-color="#8f6acb" style="--swatch:#8f6acb" aria-label="Purple"></button></div><div class="tool-actions"><button id="eraserTool" class="tool-button">Eraser</button><button id="undoDraw" class="tool-button">↶ Undo</button><button id="clearDraw" class="tool-button">Clear</button></div></div><div class="canvas-wrap"><canvas id="drawingCanvas" width="800" height="470" aria-label="Drawing canvas"></canvas></div><div class="drawing-footer"><label>BRUSH <input id="brushSize" type="range" min="2" max="24" value="6"></label><span id="drawingStatus" class="hint-text">${submitted?'Your drawing is submitted.':`${Object.keys(room.drawings||{}).length} / ${room.players.length} drawings submitted`}</span><button class="button button-primary" id="submitDrawing" ${submitted?'disabled':''}>Submit drawing ↗</button></div></div>`;
+    if(!submitted)setupDrawingCanvas();
+  } else if(room.phase==='voting'){
+    const submitted=room.players.find(p=>p.id===me?.playerId)?.submitted;
+    content.innerHTML=`${gameIntro('👀','Spot the copycat','Look at the drawings. One player was assigned the same avatar as another artist. Who looks like the copycat?')}
+      <div class="drawing-reveal-grid">${(room.drawings||[]).map(d=>`<div class="drawing-reveal-card"><div class="drawing-image-wrap"><img src="${d.drawing}" alt="Drawing by ${esc(d.name)}"></div><div><span class="artist-avatar">${esc(d.avatar)}</span><strong>${esc(d.name)}</strong></div></div>`).join('')}</div>
+      <div class="panel copycat-vote-panel"><span class="kicker">CAST YOUR VOTE</span><div class="suspect-grid">${room.players.filter(p=>p.id!==me?.playerId).map(p=>`<button class="suspect-card" data-copycat-vote="${p.id}" ${submitted?'disabled':''}><span class="suspect-avatar" style="--player-color:${esc(p.color)}">${esc(p.avatar)}</span><strong>${esc(p.name)}</strong><small>IS THE COPYCAT?</small></button>`).join('')}</div><p class="hint-text">${room.votesSubmitted||0} votes submitted.</p></div>`;
+    content.querySelectorAll('[data-copycat-vote]').forEach(btn=>btn.addEventListener('click',async()=>{const res=await emitAck('copycat:vote',btn.dataset.copycatVote);if(!res?.ok){showToast(res?.error||'Vote failed.');return;}content.querySelectorAll('[data-copycat-vote]').forEach(b=>b.disabled=true);showToast('Vote locked in!');}));
+  } else if(room.phase==='results'){
+    const result=room.results||{};
+    content.innerHTML=`<div class="result-hero ${result.caught?'result-good':'result-chaos'}"><span class="result-symbol">${result.caught?'🎉':'🫠'}</span><span class="kicker">THE ART REVEAL</span><h2>${esc(result.headline||'The copycat has been revealed')}</h2><p>${result.caught?'You spotted the duplicate assignment!':'The duplicate assignment fooled the group.'}</p></div><div class="panel drawing-results"><div class="culprit-card"><span>🎨</span><div><small>THE COPYCAT WAS</small><strong>${esc(result.copycatName||'Unknown')}</strong></div></div><div class="drawing-reveal-grid">${(room.drawings||[]).map(d=>`<div class="drawing-reveal-card"><div class="drawing-image-wrap"><img src="${d.drawing}" alt="Drawing by ${esc(d.name)}"></div><div><span class="artist-avatar">${esc(d.avatar)}</span><strong>${esc(d.name)}</strong></div></div>`).join('')}</div><button class="button button-primary" id="saveDrawing">Save my drawing to gallery ♡</button>${hostReplayButton()}</div>`;
+    $('saveDrawing').addEventListener('click',()=>{const mine=(room.drawings||[]).find(d=>d.playerId===me?.playerId);saveToGallery('Copycat Sketch',`My drawing in ${room.code}`,mine?.drawing||null);});
+  }
+}
+function updateDrawingProgress(){const status=$('drawingStatus');if(status)status.textContent=`${Object.keys(room.drawings||{}).length} / ${room.players.length} drawings submitted`;}
+function hostReplayButton(){return room.hostId===me?.playerId?'<button class="button button-primary replay-button" id="playAgain">Play this mode again ↻</button>':'<p class="hint-text waiting-host">Waiting for the host to start another round…</p>';}
+function bindReplay(){const btn=$('playAgain');if(btn)btn.addEventListener('click',()=>socket.emit('game:again'));}
+
+// Drawing canvas tools
+let drawState=null;
+function setupDrawingCanvas(){
+  const canvas=$('drawingCanvas');if(!canvas)return;
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#fffdf9';ctx.fillRect(0,0,canvas.width,canvas.height);
+  let drawing=false;let color='#25243a';let erasing=false;let size=6;let snapshots=[ctx.getImageData(0,0,canvas.width,canvas.height)];
+  function point(e){const rect=canvas.getBoundingClientRect();return {x:(e.clientX-rect.left)*canvas.width/rect.width,y:(e.clientY-rect.top)*canvas.height/rect.height};}
+  canvas.addEventListener('pointerdown',e=>{drawing=true;canvas.setPointerCapture(e.pointerId);const p=point(e);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=erasing?'#fffdf9':color;ctx.lineWidth=erasing?Math.max(22,size*3):size;ctx.lineTo(p.x+0.1,p.y+0.1);ctx.stroke();});
+  canvas.addEventListener('pointermove',e=>{if(!drawing)return;const p=point(e);ctx.lineTo(p.x,p.y);ctx.stroke();});
+  const stop=()=>{if(!drawing)return;drawing=false;ctx.closePath();snapshots.push(ctx.getImageData(0,0,canvas.width,canvas.height));if(snapshots.length>35)snapshots.shift();};
+  canvas.addEventListener('pointerup',stop);canvas.addEventListener('pointercancel',stop);canvas.addEventListener('lostpointercapture',stop);
+  document.querySelectorAll('.draw-color').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('.draw-color').forEach(b=>b.classList.remove('active'));btn.classList.add('active');color=btn.dataset.color;erasing=false;$('eraserTool').classList.remove('active');}));
+  $('eraserTool').addEventListener('click',()=>{erasing=!erasing;$('eraserTool').classList.toggle('active',erasing);});
+  $('brushSize').addEventListener('input',e=>size=Number(e.target.value));
+  $('undoDraw').addEventListener('click',()=>{if(snapshots.length>1)snapshots.pop();ctx.putImageData(snapshots[snapshots.length-1],0,0);});
+  $('clearDraw').addEventListener('click',()=>{ctx.fillStyle='#fffdf9';ctx.fillRect(0,0,canvas.width,canvas.height);snapshots=[ctx.getImageData(0,0,canvas.width,canvas.height)];});
+  $('submitDrawing').addEventListener('click',async()=>{const data=canvas.toDataURL('image/jpeg',0.68);const res=await emitAck('drawing:submit',data);if(!res?.ok){showToast(res?.error||'Could not submit drawing.');return;}$('submitDrawing').disabled=true;$('drawingStatus').textContent='Submitted! Waiting for the other artists…';canvas.style.opacity='.6';});
+}
+
+// Room corner chat, with one group thread and one private thread per player.
+function hideChatDock(){const dock=$('roomChatDock');if(dock)dock.classList.add('is-hidden');}
+function renderChatDock(){
+  if(!room || !me)return;
+  let dock=$('roomChatDock');
+  if(!dock){
+    dock=document.createElement('aside');dock.id='roomChatDock';dock.className='room-chat-dock collapsed';document.body.appendChild(dock);
+  }
+  dock.classList.remove('is-hidden');dock.classList.toggle('collapsed',!chatOpen);
+  const unread=chatCache.group.filter(m=>m.fromId!==me.playerId && !m.seen).length;
+  const players=room.players.filter(p=>p.id!==me.playerId);
+  const messages=activeChat==='group'?chatCache.group:(chatCache.private[activeChat]||[]);
+  const title=activeChat==='group'?'Group chat':players.find(p=>p.id===activeChat)?.name||'Private chat';
+  dock.innerHTML=`<button class="chat-dock-toggle" id="chatDockToggle"><span class="chat-bubble-icon">✉</span><span>Chat</span>${unread?`<b>${unread}</b>`:''}<span class="chat-toggle-arrow">${chatOpen?'⌄':'⌃'}</span></button>
+    <div class="chat-dock-panel"><div class="chat-dock-head"><div><span class="kicker">YOUR PARTY</span><strong>${esc(title)}</strong></div><button id="chatDockClose" aria-label="Minimize chat">−</button></div>
+    <div class="chat-tabs"><button data-chat-tab="group" class="${activeChat==='group'?'active':''}">Group</button>${players.map(p=>`<button data-chat-tab="${p.id}" class="${activeChat===p.id?'active':''}" title="Private chat with ${esc(p.name)}">${esc(p.avatar)} ${esc(p.name)}</button>`).join('')}</div>
+    ${room.hostId===me.playerId && activeChat!=='group'?`<div class="chat-moderation"><button id="muteChatPlayer">Mute this player for the room</button></div>`:''}
+    <div class="chat-messages" id="chatMessages">${messages.length?messages.map(m=>`<div class="chat-message ${m.fromId===me.playerId?'mine':''}"><span class="chat-message-avatar">${esc(m.avatar||'🙂')}</span><div class="chat-message-body"><div><b>${esc(m.fromName||'Player')}</b><small>${new Date(m.time||Date.now()).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</small></div><p>${esc(m.text)}</p>${m.fromId!==me.playerId?`<button class="report-message" data-report-message="${esc(m.id)}">Report</button>`:''}</div></div>`).join(''):'<div class="chat-empty">No messages yet. Say hello! ✨</div>'}</div>
+    <form class="chat-compose" id="chatCompose"><input id="chatInput" maxlength="350" placeholder="Write a message…" autocomplete="off"><button type="submit" aria-label="Send message">➤</button></form>
+    <div class="chat-safety-note">Keep personal details private. Room chats are only for this party.</div></div>`;
+  $('chatDockToggle').addEventListener('click',()=>{chatOpen=!chatOpen;renderChatDock();if(chatOpen){const box=$('chatMessages');if(box)box.scrollTop=box.scrollHeight;}});
+  $('chatDockClose').addEventListener('click',()=>{chatOpen=false;renderChatDock();});
+  dock.querySelectorAll('[data-chat-tab]').forEach(btn=>btn.addEventListener('click',()=>{activeChat=btn.dataset.chatTab;renderChatDock();}));
+  const muteButton=$('muteChatPlayer');if(muteButton)muteButton.addEventListener('click',async()=>{const res=await emitAck('chat:mute',activeChat);showToast(res?.ok?'Player muted for this room.':res?.error||'Could not mute player.');});
+  $('chatCompose').addEventListener('submit',async e=>{e.preventDefault();const text=$('chatInput').value.trim();if(!text)return;const res=await emitAck('chat:send',{text,to:activeChat==='group'?null:activeChat});if(!res?.ok){showToast(res?.error||'Message not sent.');return;}$('chatInput').value='';});
+  dock.querySelectorAll('[data-report-message]').forEach(btn=>btn.addEventListener('click',async()=>{const reason=prompt('Why are you reporting this message?');if(reason===null)return;const res=await emitAck('chat:report',{messageId:btn.dataset.reportMessage,reason});showToast(res?.ok?'Report sent to the room host.':res?.error||'Report could not be sent.');}));
+  const box=$('chatMessages');if(box)box.scrollTop=box.scrollHeight;
+}
+
+// Avatar editor
+function renderAvatarEditor(){
+  $('profileName').value=profile.name;
+  $('avatarPicker').innerHTML=AVATARS.map(a=>`<button class="avatar-choice ${profile.avatar===a?'selected':''}" data-avatar="${a}">${a}</button>`).join('');
+  $('colorPicker').innerHTML=COLORS.map(c=>`<button class="color-choice ${profile.color===c?'selected':''}" data-color-choice="${c}" style="--swatch:${c}" aria-label="Choose color"></button>`).join('');
+  $('avatarPicker').querySelectorAll('[data-avatar]').forEach(b=>b.addEventListener('click',()=>{profile.avatar=b.dataset.avatar;renderAvatarEditor();updateProfileBits();}));
+  $('colorPicker').querySelectorAll('[data-color-choice]').forEach(b=>b.addEventListener('click',()=>{profile.color=b.dataset.colorChoice;renderAvatarEditor();}));
+  updateProfileBits();
+}
+async function saveAvatar(){
+  const name=$('profileName').value.trim().slice(0,18);
+  if(!name){$('profileNotice').textContent='Please choose a display name.';return;}
+  profile.name=name;saveProfile();
+  if(me && room?.phase==='lobby'){
+    const res=await emitAck('player:update-profile',profilePayload());if(!res?.ok){$('profileNotice').textContent=res?.error||'Could not update the room profile.';return;}
+  }
+  $('profileNotice').textContent='Saved on this device! Your avatar is ready.';showToast('Avatar saved!');
+}
+
+function renderMessagesPage(){
+  const page=$('page-messages');
+  if(!room){
+    page.innerHTML=`<div class="page-heading-row"><div><span class="kicker">SAY SOMETHING</span><h1>Messages<span class="accent-dot">.</span></h1><p class="page-lead">Group chat and private messages with people in your current party.</p></div></div><div class="panel messages-empty"><div class="empty-chat-icon">💬</div><h2>No active party chat yet</h2><p>Create or join a private room to chat with the group or message individual players.</p><button class="button button-primary" id="messagesGoHome">Find a party ↗</button></div>`;
+    $('messagesGoHome').addEventListener('click',()=>showPage('home'));
+    return;
+  }
+  const groupLast=chatCache.group.at(-1);
+  page.innerHTML=`<div class="page-heading-row"><div><span class="kicker">SAY SOMETHING</span><h1>Messages<span class="accent-dot">.</span></h1><p class="page-lead">Conversations in room <b>${esc(room.code)}</b>. These threads close when you leave the room.</p></div></div>
+    <div class="message-thread-list"><button class="panel message-thread" data-open-thread="group"><span class="thread-avatar group-thread-avatar">✉</span><span class="thread-copy"><strong>Group chat</strong><small>${esc(groupLast?.text||'Everyone in the party')}</small></span><span class="thread-arrow">↗</span></button>
+    ${room.players.filter(p=>p.id!==me?.playerId).map(p=>{const last=(chatCache.private[p.id]||[]).at(-1);return `<button class="panel message-thread" data-open-thread="${p.id}"><span class="thread-avatar" style="background:color-mix(in srgb,${esc(p.color)},white 82%)">${esc(p.avatar)}</span><span class="thread-copy"><strong>${esc(p.name)}</strong><small>${esc(last?.text||'Private conversation')}</small></span><span class="thread-arrow">↗</span></button>`;}).join('')}</div>`;
+  page.querySelectorAll('[data-open-thread]').forEach(button=>button.addEventListener('click',()=>{activeChat=button.dataset.openThread;chatOpen=true;showPage(room.phase==='lobby'?'lobby':'game');renderChatDock();}));
+}
+
+// Local gallery
+function saveToGallery(title,text,imageData=null){
+  gallery.unshift({id:Date.now(),title,text:String(text||''),image:imageData,created:new Date().toISOString()});
+  gallery=gallery.slice(0,20);saveGallery();renderGallery();showToast('Saved to your gallery!');
+}
+function renderGallery(){
+  const grid=$('galleryGrid');if(!gallery.length){grid.innerHTML='<div class="panel gallery-empty"><span>🖼️</span><h2>Your gallery is waiting</h2><p>Finish a story or drawing game and save the result here.</p></div>';return;}
+  grid.innerHTML=gallery.map(item=>`<article class="panel gallery-item">${item.image?`<img class="gallery-image" src="${item.image}" alt="Saved drawing">`:'<div class="gallery-text-art">✦</div>'}<div><span class="kicker">${new Date(item.created).toLocaleDateString()}</span><h3>${esc(item.title)}</h3><p>${esc(item.text).slice(0,180)}${item.text.length>180?'…':''}</p></div></article>`).join('');
+}
+
+// Small setup notes and helpers
+updateProfileBits();
+renderAvatarEditor();
+renderGallery();
+showPage('home');
