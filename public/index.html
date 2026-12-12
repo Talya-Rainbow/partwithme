@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#211b3d"><title>Partwithme.exe</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="bg-orb orb-a"></div><div class="bg-orb orb-b"></div>
+<header><a class="brand" href="#"><span class="brand-icon">✳</span> Partwithme<span class="dot">.exe</span></a><span class="online"><i></i> LIVE PARTY NETWORK</span></header>
+<main>
+<section id="home" class="screen active">
+  <div class="hero">
+    <div class="eyebrow">✦ THE INTERNET'S MOST UNPREDICTABLE PARTY ✦</div>
+    <h1>Make a plan.<br><span>Break the plan.</span></h1>
+    <p class="intro">Secret moves. Strange events. Questionable teamwork.<br>One room. A whole lot of plot twists.</p>
+    <div class="home-card">
+      <label for="playerName">YOUR DISPLAY NAME</label>
+      <input id="playerName" maxlength="18" placeholder="e.g. NoodleWizard" autocomplete="nickname">
+      <div class="home-actions"><button id="createBtn" class="primary">✦ Create a room</button><button id="showJoin" class="secondary">Join a room</button></div>
+      <div id="joinPanel" class="join-panel hidden"><label for="roomCode">ROOM CODE</label><input id="roomCode" maxlength="5" placeholder="ABCDE" class="code-input"><button id="joinBtn" class="primary">Join party →</button></div>
+      <p id="homeError" class="error"></p>
+    </div>
+    <div class="feature-row"><span>🎭 SECRET DECISIONS</span><span>🌀 CHAOTIC EVENTS</span><span>🏆 FRIENDLY RIVALRY</span></div>
+  </div>
+  <div class="how"><div><b>01</b><strong>Gather your people</strong><small>Share a five-letter room code.</small></div><div><b>02</b><strong>Make secret moves</strong><small>Everyone gets their own decision.</small></div><div><b>03</b><strong>See what happens</strong><small>Your choices change the party.</small></div></div>
+</section>
+<section id="lobby" class="screen">
+  <div class="section-top"><span class="eyebrow">YOUR PARTY IS FORMING</span><span class="pill">● PRIVATE ROOM</span></div>
+  <h2>Waiting room<span class="accent">.</span></h2>
+  <div class="room-code-card"><div><small>SHARE THIS CODE WITH FRIENDS</small><strong id="displayCode">-----</strong></div><button id="copyCode" class="copy">Copy code</button></div>
+  <div class="lobby-grid"><div class="panel"><div class="panel-heading"><strong>Players <span id="playerCount">0</span>/12</strong><span class="muted">THE CREW</span></div><div id="playerList" class="player-list"></div></div>
+  <div class="panel rules"><span class="eyebrow">HOW TO PLAY</span><h3>Five rounds.<br>Zero guarantees.</h3><p>Each round gives everyone a private decision. The group outcome is revealed, then everyone votes on how to handle the twist.</p><div class="rule-chip">⚡ Host starts when all are ready</div><button id="readyBtn" class="secondary wide">I'm ready ✓</button><button id="startBtn" class="primary wide hidden">Start the chaos →</button></div></div>
+  <p id="lobbyError" class="error"></p>
+  <button id="leaveBtn" class="text-button">← Leave room</button>
+</section>
+<section id="game" class="screen">
+  <div class="game-top"><span id="roundLabel" class="pill">ROUND 1 / 5</span><span id="phaseLabel" class="eyebrow">SECRET PHASE</span><span id="timerLabel" class="timer">45</span></div>
+  <div class="game-card"><div id="typeLabel" class="type-label">MYSTERY</div><h2 id="roundTitle">The Missing Mooncake</h2><p id="roundStory" class="story"></p><div id="secretArea"></div></div>
+  <div id="eventBox" class="event-box hidden"></div>
+  <div id="revealArea" class="panel hidden"></div>
+  <div id="resultsArea" class="results hidden"></div>
+</section>
+<section id="finish" class="screen">
+  <div class="finish-card"><div class="trophy">🏆</div><div class="eyebrow">SESSION COMPLETE</div><h1>PARTY<br><span>OVER.</span></h1><p id="winnerText">The chaos has settled. For now.</p><div id="finalScores" class="final-scores"></div><button id="againBtn" class="primary wide">Play again ↻</button><button id="homeBtn" class="text-button">Back to home</button></div>
+</section>
+</main>
+<footer><span>PARTWITHME.EXE <small>v1.0 · MADE FOR YOUR CREW</small></span><span>Be kind. Be weird. Have fun.</span></footer>
+<div id="toast" class="toast"></div>
+<script src="/socket.io/socket.io.js"></script><script src="app.js"></script>
+</body></html>
