@@ -8,9 +8,13 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 1_200_000 });
 app.use(express.static(path.join(__dirname, 'public')));
-app.get('/health', (_, res) => res.json({ ok: true, game: 'Partwithme.exe', version: '3.0-magical-wonderland' }));
+app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules/three/build')));
+app.get('/health', (_, res) => res.json({ ok: true, game: 'Partwithme.exe', version: '4.0-interactive-villa' }));
 
 const rooms = new Map();
+const villaVisitors = new Map();
+const VILLA_ROOM = 'partwithme-public-villa';
+function publicVillaVisitors() { return [...villaVisitors.values()].map(({ id, name, avatar, color, x, z, rotation, emote }) => ({ id, name, avatar, color, x, z, rotation, emote })); }
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const AVATARS = ['🦊','🐸','🐼','🐙','🐝','🦄','🐧','🐱','🐰','🐲','🦉','🐨','🐯','🐵','🐻‍❄️','🐹'];
 const COLORS = ['#8b72e8','#ed8eae','#60b7b0','#e6a24d','#6597d8','#db7b69','#88a96d','#a77cc7'];
@@ -280,6 +284,36 @@ function leaveRoom(socket, remove = false) {
 }
 
 io.on('connection', socket => {
+  socket.on('villa:join', (data, callback) => {
+    const name = safeName(data?.name).replace(/[^A-Za-z0-9 _.-]/g, '').trim().slice(0, 18) || `Guest-${socket.id.slice(0,4).toUpperCase()}`;
+    const avatar = AVATARS.includes(data?.avatar) ? data.avatar : '🦊';
+    const color = COLORS.includes(data?.color) ? data.color : COLORS[0];
+    const visitor = { id: socket.id, name, avatar, color, x: (Math.random() - .5) * 12, z: 6.0 + Math.random() * .35, rotation: 0, emote: null, lastMove: 0 };
+    villaVisitors.set(socket.id, visitor);
+    socket.join(VILLA_ROOM);
+    socket.emit('villa:players', publicVillaVisitors());
+    socket.to(VILLA_ROOM).emit('villa:player-joined', { id: visitor.id, name, avatar, color, x: visitor.x, z: visitor.z, rotation: 0 });
+    callback?.({ ok: true, id: socket.id, visitors: villaVisitors.size });
+  });
+  socket.on('villa:profile', data => { const visitor = villaVisitors.get(socket.id); if (!visitor) return; visitor.name = safeName(data?.name).replace(/[^A-Za-z0-9 _.-]/g, '').trim().slice(0,18) || visitor.name; visitor.avatar = AVATARS.includes(data?.avatar) ? data.avatar : visitor.avatar; visitor.color = COLORS.includes(data?.color) ? data.color : visitor.color; io.to(VILLA_ROOM).emit('villa:players', publicVillaVisitors()); });
+  socket.on('villa:move', data => {
+    const visitor = villaVisitors.get(socket.id);
+    if (!visitor || !data) return;
+    const now = Date.now();
+    if (now - visitor.lastMove < 45) return;
+    visitor.lastMove = now;
+    visitor.x = Math.max(-7.2, Math.min(7.2, Number(data.x) || 0));
+    visitor.z = Math.max(-5.7, Math.min(6.5, Number(data.z) || 0));
+    visitor.rotation = Number.isFinite(Number(data.rotation)) ? Number(data.rotation) : 0;
+    socket.to(VILLA_ROOM).emit('villa:player-moved', { id: visitor.id, x: visitor.x, z: visitor.z, rotation: visitor.rotation });
+  });
+  socket.on('villa:emote', data => {
+    const visitor = villaVisitors.get(socket.id);
+    const allowed = ['wave', 'dance', 'sparkle'];
+    if (!visitor || !allowed.includes(data?.emote)) return;
+    visitor.emote = data.emote;
+    io.to(VILLA_ROOM).emit('villa:player-emote', { id: visitor.id, emote: visitor.emote, at: Date.now() });
+  });
   socket.data.messageTimes = [];
   socket.on('room:create', (data, callback) => {
     if (socket.data.room) leaveRoom(socket, true);
@@ -430,8 +464,8 @@ io.on('connection', socket => {
     startGame(room);
   });
   socket.on('room:leave', () => leaveRoom(socket, true));
-  socket.on('disconnect', () => leaveRoom(socket, false));
+  socket.on('disconnect', () => { villaVisitors.delete(socket.id); io.to(VILLA_ROOM).emit('villa:player-left', { id: socket.id }); leaveRoom(socket, false); });
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log(`Partwithme.exe v3 running on http://localhost:${PORT}`));
+server.listen(PORT, () => console.log(`Partwithme.exe v4 running on http://localhost:${PORT}`));

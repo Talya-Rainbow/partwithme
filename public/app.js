@@ -1,7 +1,7 @@
 'use strict';
 const socket = io();
 const $ = id => document.getElementById(id);
-const pages = ['home','lobby','game','friends','messages','avatar','gallery'];
+const pages = ['home','mini','lobby','game','friends','messages','avatar','gallery'];
 const AVATARS = ['🦊','🐸','🐼','🐙','🐝','🦄','🐧','🐱','🐰','🐲','🦉','🐨','🐯','🐵','🐻‍❄️','🐹'];
 const COLORS = ['#8b72e8','#ed8eae','#60b7b0','#e6a24d','#6597d8','#db7b69','#88a96d','#a77cc7'];
 const MODES = {
@@ -38,9 +38,10 @@ function showPage(page){
   pages.forEach(p=>$(`page-${p}`).classList.toggle('active',p===page));
   document.querySelectorAll('[data-page]').forEach(el=>el.classList.toggle('active',el.dataset.page===page));
   $('returnToParty').classList.toggle('hidden',!room || page==='lobby' || page==='game');
-  const names={home:'The Villa',lobby:'Your room',game:'Game in progress',friends:'Friends',messages:'Messages',avatar:'My avatar',gallery:'Gallery'};
+  const names={home:'The Villa',mini:'Star Catcher',lobby:'Your room',game:'Game in progress',friends:'Friends',messages:'Messages',avatar:'My avatar',gallery:'Gallery'};
   $('topbarPage').textContent=names[page]||'Home';
   if(page==='avatar') renderAvatarEditor();
+  if(page==='mini') document.body.classList.add('mini-game-open'); else document.body.classList.remove('mini-game-open');
   if(page==='gallery') renderGallery();
   if(page==='messages') renderMessagesPage();
   if(page==='lobby' || page==='game') renderChatDock();
@@ -69,6 +70,7 @@ for(const item of document.querySelectorAll('[data-page]')) item.addEventListene
 document.querySelectorAll('.mode-card').forEach(card=>card.addEventListener('click',()=>selectedModeSetup(card.dataset.mode)));
 $('heroCreate').addEventListener('click',()=>{ closeWonderMenu(); createRoom(); });
 $('openWonderMenu').addEventListener('click',openWonderMenu);
+$('launchStarCatcher').addEventListener('click',()=>{closeWonderMenu();window.Partwithme?.openMiniGame();});
 $('closeWonderMenu').addEventListener('click',closeWonderMenu);
 $('menuCloseX').addEventListener('click',closeWonderMenu);
 $('menuCreateParty').addEventListener('click',()=>{closeWonderMenu();createRoom();});
@@ -113,6 +115,7 @@ function leaveCurrentRoom(){
 }
 
 socket.on('connect',async()=>{
+  socket.emit('villa:join', profilePayload(), result=>{ $('villaConnectionLabel').textContent=result?.ok?'Connected to the shared Villa':'Villa connection unavailable'; });
   const raw=sessionStorage.getItem('pwm_seat'); if(!raw)return;
   try{
     const seat=JSON.parse(raw); const res=await emitAck('room:reconnect',seat);
@@ -120,7 +123,17 @@ socket.on('connect',async()=>{
     else{clearSeat();me=null;showToast('Your old room is no longer available.');}
   }catch{clearSeat();}
 });
-socket.on('disconnect',()=>showToast('Connection paused. Reconnecting…'));
+socket.on('disconnect',()=>{ $('serverStatusText').textContent='RECONNECTING'; showToast('Connection paused. Reconnecting…'); });
+socket.on('villa:players',players=>{
+  window.dispatchEvent(new CustomEvent('pwm:villa-players',{detail:players}));
+  const count=players?.length||1;
+  $('villaOnlineCount').textContent=`${count} ${count===1?'VISITOR':'VISITORS'} IN THE VILLA`;
+});
+socket.on('villa:player-joined',player=>window.dispatchEvent(new CustomEvent('pwm:villa-player-joined',{detail:player})));
+socket.on('villa:player-moved',player=>window.dispatchEvent(new CustomEvent('pwm:villa-player-moved',{detail:player})));
+socket.on('villa:player-left',player=>window.dispatchEvent(new CustomEvent('pwm:villa-player-left',{detail:player})));
+socket.on('villa:player-emote',data=>window.dispatchEvent(new CustomEvent('pwm:villa-player-emote',{detail:data})));
+
 socket.on('room:update',next=>{
   const oldPhase=room?.phase; const oldMode=room?.mode; room=next;
   if(room.phase==='lobby'){
@@ -337,7 +350,7 @@ function renderAvatarEditor(){
 async function saveAvatar(){
   const name=$('profileName').value.trim().slice(0,18);
   if(!name){$('profileNotice').textContent='Please choose a display name.';return;}
-  profile.name=name;saveProfile();
+  profile.name=name;saveProfile();window.dispatchEvent(new Event('pwm:profile-updated'));
   if(me && room?.phase==='lobby'){
     const res=await emitAck('player:update-profile',profilePayload());if(!res?.ok){$('profileNotice').textContent=res?.error||'Could not update the room profile.';return;}
   }
@@ -373,3 +386,17 @@ updateProfileBits();
 renderAvatarEditor();
 renderGallery();
 showPage('home');
+
+
+// Public hooks shared by the 3D Villa and the solo mini-game.
+window.Partwithme = {
+  showPage,
+  showToast,
+  openMenu: openWonderMenu,
+  openMiniGame(){ showPage('mini'); window.dispatchEvent(new Event('pwm:minigame-start-screen')); },
+  getProfile(){ return { ...profile }; }
+};
+window.pwmSocket = socket;
+window.addEventListener('pwm:profile-updated',()=>{
+  if(socket.connected) socket.emit('villa:profile', profilePayload());
+});

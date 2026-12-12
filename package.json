@@ -1,8 +1,8 @@
 {
   "name": "partwithme-exe",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "private": true,
-  "description": "Partwithme Magical Wonderland home and multiplayer Party Studio",
+  "description": "Partwithme Magical Wonderland with an interactive 3D social villa and playable mini game",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "express": "^4.21.2",
-    "socket.io": "^4.8.1"
+    "socket.io": "^4.8.1",
+    "three": "^0.180.0"
   }
 }
