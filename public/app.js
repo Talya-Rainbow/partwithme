@@ -38,7 +38,7 @@ function showPage(page){
   pages.forEach(p=>$(`page-${p}`).classList.toggle('active',p===page));
   document.querySelectorAll('[data-page]').forEach(el=>el.classList.toggle('active',el.dataset.page===page));
   $('returnToParty').classList.toggle('hidden',!room || page==='lobby' || page==='game');
-  const names={home:'Home',lobby:'Your room',game:'Game in progress',friends:'Friends',messages:'Messages',avatar:'My avatar',gallery:'Gallery'};
+  const names={home:'The Villa',lobby:'Your room',game:'Game in progress',friends:'Friends',messages:'Messages',avatar:'My avatar',gallery:'Gallery'};
   $('topbarPage').textContent=names[page]||'Home';
   if(page==='avatar') renderAvatarEditor();
   if(page==='gallery') renderGallery();
@@ -48,7 +48,7 @@ function showPage(page){
 }
 function emitAck(event,data){ return new Promise(resolve=>socket.emit(event,data,resolve)); }
 function updateProfileBits(){
-  $('miniAvatar').textContent=profile.avatar; $('topAvatar').textContent=profile.avatar;
+  $('miniAvatar').textContent=profile.avatar; $('topAvatar').textContent=profile.avatar; const villaAvatar=$('villaAvatar'); if(villaAvatar) villaAvatar.textContent=profile.avatar;
   $('miniName').textContent=profile.name; $('avatarPreview').textContent=profile.avatar;
   $('avatarPreview').style.setProperty('--player-color', profile.color);
   $('avatarPreviewName').textContent=profile.name;
@@ -59,12 +59,22 @@ function profilePayload(){ return {name:profile.name,avatar:profile.avatar,color
 function selectedModeSetup(mode){
   selectedMode=mode;
   document.querySelectorAll('.mode-card').forEach(card=>card.classList.toggle('selected',card.dataset.mode===mode));
+  const chosen=MODES[mode]||MODES.mystery;
+  const label=$('menuSelectedMode'); if(label) label.textContent=chosen.name;
+  const panel=$('wonderMenu'); if(panel) panel.classList.add('mode-picked');
 }
 
 // Navigation and home screen
 for(const item of document.querySelectorAll('[data-page]')) item.addEventListener('click',()=>showPage(item.dataset.page));
 document.querySelectorAll('.mode-card').forEach(card=>card.addEventListener('click',()=>selectedModeSetup(card.dataset.mode)));
-$('heroCreate').addEventListener('click',createRoom);
+$('heroCreate').addEventListener('click',()=>{ closeWonderMenu(); createRoom(); });
+$('openWonderMenu').addEventListener('click',openWonderMenu);
+$('closeWonderMenu').addEventListener('click',closeWonderMenu);
+$('menuCloseX').addEventListener('click',closeWonderMenu);
+$('menuCreateParty').addEventListener('click',()=>{closeWonderMenu();createRoom();});
+function openWonderMenu(){ const el=$('wonderMenu'); el.classList.add('open'); el.setAttribute('aria-hidden','false'); document.body.classList.add('menu-open'); }
+function closeWonderMenu(){ const el=$('wonderMenu'); if(!el)return; el.classList.remove('open'); el.setAttribute('aria-hidden','true'); document.body.classList.remove('menu-open'); }
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeWonderMenu();});
 $('heroJoin').addEventListener('click',()=>{ $('joinCode').focus(); $('joinCode').scrollIntoView({behavior:'smooth',block:'center'}); });
 $('joinRoomButton').addEventListener('click',joinRoom);
 $('joinCode').addEventListener('keydown',e=>{if(e.key==='Enter')joinRoom();});
@@ -82,7 +92,7 @@ async function createRoom(){
   $('homeError').textContent='';
   const res=await emitAck('room:create',{...profilePayload(),mode:selectedMode});
   if(!res?.ok){$('homeError').textContent=res?.error||'Could not create the room. Please try again.';return;}
-  me=res; saveSeat(res.code,res.token); room=null; secretData=null; chatCache={group:[],private:{}}; activeChat='group'; chatOpen=false;
+  closeWonderMenu(); me=res; saveSeat(res.code,res.token); room=null; secretData=null; chatCache={group:[],private:{}}; activeChat='group'; chatOpen=false;
   showPage('lobby'); showToast('Your party is ready. Share the room code!');
 }
 async function joinRoom(){

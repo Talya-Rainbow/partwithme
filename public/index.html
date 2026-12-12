@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#17162b">
-  <meta name="description" content="Partwithme — make something ridiculous together.">
-  <title>Partwithme.exe — Party Studio</title>
+  <meta name="theme-color" content="#302a53">
+  <meta name="description" content="Partwithme — your cozy little world for games, friends and stories.">
+  <title>Partwithme.exe — Magical Wonderland</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
@@ -30,46 +30,76 @@
         <div class="profile-details"><strong id="miniName">Mystery Guest</strong><small>LOCAL PROFILE</small></div>
         <button class="icon-button" data-page="avatar" aria-label="Edit profile">⚙</button>
       </div>
-      <div class="sidebar-foot"><span class="status-dot"></span> PRIVATE ROOM PLAY <span class="version">v2.0</span></div>
+      <div class="sidebar-foot"><span class="status-dot"></span> MAGICAL WONDERLAND <span class="version">v3.0</span></div>
     </aside>
 
     <main class="main-area">
       <header class="topbar">
-        <div class="topbar-left"><span class="crumb">PARTY STUDIO</span><span class="crumb-separator">/</span><span id="topbarPage">Home</span></div>
+        <div class="topbar-left"><span class="crumb">MAGICAL WONDERLAND</span><span class="crumb-separator">/</span><span id="topbarPage">Home</span></div>
         <div class="topbar-right"><button id="returnToParty" class="return-party hidden">↗ Return to party</button><span class="network-status"><i></i> GAME SERVER READY</span><button class="top-avatar" data-page="avatar" id="topAvatar">🦊</button></div>
       </header>
 
-      <section class="page active" id="page-home">
-        <div class="hero-panel">
-          <div class="hero-copy">
-            <div class="kicker"><span class="sparkle">✦</span> YOUR CREW. YOUR CHAOS. YOUR STORY.</div>
-            <h1>Make something<br><em>ridiculous</em> together.</h1>
-            <p>Draw it. Suspect everyone. Write a story that makes no sense. Every party becomes its own little universe.</p>
-            <div class="hero-actions"><button class="button button-primary" id="heroCreate">Create a party <span>↗</span></button><button class="button button-ghost" id="heroJoin">Join with a code</button></div>
-            <div class="hero-note"><span class="live-pulse"></span> Real-time rooms · Computer + mobile</div>
+      <section class="page active wonderland-home" id="page-home">
+        <div class="villa-welcome">
+          <div class="villa-sky"></div>
+          <div class="villa-header">
+            <div class="villa-brand"><span class="villa-brand-mark">✦</span><span>PARTWITHME<span>.EXE</span></span></div>
+            <div class="villa-header-right"><span class="villa-online"><i></i> YOUR LITTLE WORLD</span><button class="villa-profile" data-page="avatar" aria-label="Open avatar profile" id="villaAvatar">🦊</button></div>
           </div>
-          <div class="hero-art" aria-hidden="true">
-            <div class="art-card art-card-back"><span>🎲</span><b>CHAOS</b><small>unexpected plot</small></div>
-            <div class="art-card art-card-mid"><span>🎨</span><b>CREATE</b><small>make it together</small></div>
-            <div class="art-card art-card-front"><span>🕵️</span><b>WHO DID IT?</b><small>trust nobody 👀</small></div>
-            <div class="art-orbit orbit-a"></div><div class="art-orbit orbit-b"></div><span class="floating-star star-a">✦</span><span class="floating-star star-b">✧</span>
+          <div class="villa-window window-left"><div class="window-moon"></div><span class="window-star star-one">✦</span><span class="window-star star-two">✧</span><span class="window-star star-three">·</span><div class="window-hill"></div><div class="window-curtain curtain-left"></div><div class="window-curtain curtain-right"></div></div>
+          <div class="villa-window window-right"><div class="window-moon"></div><span class="window-star star-one">✦</span><span class="window-star star-two">✧</span><div class="window-hill"></div></div>
+          <div class="villa-shelf"><span>✿</span><span>▣</span><span>✧</span><span>▤</span></div>
+          <div class="villa-plant plant-left"><i></i><i></i><i></i><b></b></div>
+          <div class="villa-plant plant-right"><i></i><i></i><i></i><b></b></div>
+          <div class="villa-room-content">
+            <div class="villa-copy">
+              <div class="villa-eyebrow"><span>✧</span> A COZY LITTLE WORLD TO PLAY IN</div>
+              <h1>Welcome to<br><em>Partwithme!</em></h1>
+              <p>Your friends, your games, your stories. Come in, get comfy, and see what the day turns into.</p>
+              <div class="villa-actions"><button class="button villa-open-button" id="openWonderMenu"><span class="wand-icon">✧</span> Open Menu <span class="button-arrow">↗</span></button><button class="villa-quick-button" id="heroCreate">Start a party <span>＋</span></button></div>
+              <div class="villa-footnote"><span>✦</span> Your home base for multiplayer, mini games and adventures</div>
+            </div>
+            <div class="villa-character-area">
+              <div class="fairy-glow"></div>
+              <img class="villa-fairy" src="/assets/fairy-menu.gif" alt="Partwithme's magical fairy mascot waving her wand" />
+              <div class="fairy-caption"><span>✧</span> Your magical guide</div>
+            </div>
           </div>
+          <div class="villa-rug"></div>
+          <div class="villa-couch"><div class="couch-back"></div><div class="couch-seat"></div><div class="couch-arm left"></div><div class="couch-arm right"></div><div class="cushion cushion-one">✦</div><div class="cushion cushion-two">✿</div><div class="couch-legs"></div></div>
+          <div class="villa-coffee-table"><div class="table-top"><span>☕</span><span>✿</span><span>📖</span></div><div class="table-leg"></div></div>
+          <div class="villa-side-lamp"><i></i><b></b></div>
+          <div class="villa-room-label"><span>✧</span> THE VILLA <span>·</span> HOME SWEET HOME</div>
         </div>
 
-        <div class="section-heading"><div><span class="kicker">PICK YOUR ADVENTURE</span><h2>Choose a game mode</h2></div><span class="section-aside">3 playable modes in this build</span></div>
-        <div class="mode-grid" id="modeGrid">
-          <button class="mode-card selected" data-mode="mystery"><span class="mode-emoji mystery-emoji">🕵️</span><span class="mode-label">SOCIAL DEDUCTION</span><strong>Murder Mystery</strong><small>Private roles, secret clues, suspicious messages and one big vote.</small><span class="mode-bottom"><span>3–12 players</span><span>↗</span></span></button>
-          <button class="mode-card" data-mode="chapters"><span class="mode-emoji chapters-emoji">📚</span><span class="mode-label">COLLABORATIVE WRITING</span><strong>The Missing Chapters</strong><small>Each player skips their assigned chapter and writes the other two. Reveal the chaos.</small><span class="mode-bottom"><span>3–12 players</span><span>↗</span></span></button>
-          <button class="mode-card" data-mode="copycat"><span class="mode-emoji copycat-emoji">🎨</span><span class="mode-label">DRAWING + GUESSING</span><strong>Copycat Sketch</strong><small>Draw another player's avatar. Someone gets the same target twice. Find the copycat.</small><span class="mode-bottom"><span>3–12 players</span><span>↗</span></span></button>
+        <div class="villa-lower-bar">
+          <div class="villa-lower-copy"><span class="kicker">MEET UP WITH YOUR CREW</span><strong>Already have a room code?</strong><small>Join a friend's private party.</small></div>
+          <div class="join-controls villa-join-controls"><input id="joinCode" maxlength="5" placeholder="ABCDE" aria-label="Room code"><button class="button button-dark" id="joinRoomButton">Join room →</button></div>
+          <button class="villa-browse-link" id="heroJoin">I need to enter a code <span>↗</span></button>
+          <p id="homeError" class="error-text villa-error"></p>
         </div>
 
-        <div class="home-bottom-grid">
-          <div class="join-card">
-            <div class="join-card-icon">⌁</div><div class="join-card-copy"><span class="kicker">ALREADY HAVE A ROOM CODE?</span><strong>Jump into a party</strong><small>Enter the five-character code your friend shared.</small></div>
-            <div class="join-controls"><input id="joinCode" maxlength="5" placeholder="ABCDE" aria-label="Room code"><button class="button button-dark" id="joinRoomButton">Join →</button></div>
-            <p id="homeError" class="error-text"></p>
-          </div>
-          <div class="safety-card"><div class="safety-icon">🛡️</div><div><strong>Play with people you know</strong><p>Rooms are private and code-based in this build. Public player search is not enabled.</p></div></div>
+        <div class="wonder-menu-backdrop" id="wonderMenu" aria-hidden="true">
+          <button class="wonder-menu-scrim" id="closeWonderMenu" aria-label="Close menu"></button>
+          <aside class="wonder-menu-panel" role="dialog" aria-modal="true" aria-labelledby="wonderMenuTitle">
+            <div class="menu-panel-top"><div class="menu-fairy-mark"><img src="/assets/fairy-menu.gif" alt="" /></div><div><span class="kicker">A LITTLE MAGIC, A LOT OF PLAY</span><h2 id="wonderMenuTitle">What shall we do?</h2></div><button class="menu-close" id="menuCloseX" aria-label="Close menu">×</button></div>
+            <div class="menu-scroll-area">
+              <div class="menu-section-intro"><span>✧ PICK A GAME</span><small>Choose a mode, then invite your friends.</small></div>
+              <div class="mode-grid wonder-mode-grid" id="modeGrid">
+                <button class="mode-card selected" data-mode="mystery"><span class="mode-emoji mystery-emoji">🕵️</span><span class="mode-label">SOCIAL DEDUCTION</span><strong>Murder Mystery</strong><small>Private roles, secret clues, suspicious messages and one big vote.</small><span class="mode-bottom"><span>3–12 players · Multiplayer</span><span>↗</span></span></button>
+                <button class="mode-card" data-mode="chapters"><span class="mode-emoji chapters-emoji">📚</span><span class="mode-label">COLLABORATIVE WRITING</span><strong>The Missing Chapters</strong><small>Each player skips their assigned chapter and writes the other two. Reveal the chaos.</small><span class="mode-bottom"><span>3–12 players · Multiplayer</span><span>↗</span></span></button>
+                <button class="mode-card" data-mode="copycat"><span class="mode-emoji copycat-emoji">🎨</span><span class="mode-label">DRAWING + GUESSING</span><strong>Copycat Sketch</strong><small>Draw another player's avatar. Someone gets the same target twice. Find the copycat.</small><span class="mode-bottom"><span>3–12 players · Multiplayer</span><span>↗</span></span></button>
+              </div>
+              <div class="menu-coming-heading"><span>✦ MORE WORLDS TO EXPLORE</span><small>Planned for future updates</small></div>
+              <div class="future-game-grid">
+                <div class="future-game-card"><span>🚪</span><div><b>Escape Rooms</b><small>First-person puzzle adventures</small></div><em>COMING SOON</em></div>
+                <div class="future-game-card"><span>🎮</span><div><b>Mini Games</b><small>Little games for a spare minute</small></div><em>COMING SOON</em></div>
+                <div class="future-game-card"><span>🌙</span><div><b>Adventures</b><small>Explore bigger interactive stories</small></div><em>COMING SOON</em></div>
+                <div class="future-game-card"><span>🪄</span><div><b>Creative Studio</b><small>Make stories, maps and games</small></div><em>COMING SOON</em></div>
+              </div>
+            </div>
+            <div class="menu-panel-footer"><div><span class="menu-selected-label">SELECTED GAME</span><strong id="menuSelectedMode">Murder Mystery</strong></div><button class="button menu-start-button" id="menuCreateParty">Create a party <span>↗</span></button></div>
+          </aside>
         </div>
       </section>
 

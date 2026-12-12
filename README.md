@@ -1,57 +1,47 @@
-# Partwithme.exe — Party Studio build (v2.0)
+# Partwithme.exe — Magical Wonderland (v3.0)
 
-Partwithme is a real-time browser party game made with Node.js, Express and Socket.IO. This build expands the original room-code game with three playable modes, an avatar editor, a floating corner chat, group messages and private messages between people in the same room.
+Partwithme is a browser-based multiplayer party game platform prototype. Version 3 adds the **Magical Wonderland villa home screen** and the chosen animated fairy mascot, while preserving the v2 real-time party-game server and its three playable modes.
 
-## What's playable in this build
+## What's included in this build
 
-### 1. Murder Mystery
-- Rooms need at least 3 players.
-- The server privately assigns a mystery culprit, detective and witness/investigator roles.
-- Players get private notes and clues.
-- Players can chat with the group or privately message another player in the same room.
-- The discussion phase is timed; players can also mark themselves ready to vote early.
-- Everyone votes for a suspect, then the server reveals the result.
+### Magical Wonderland home
+- A cozy, illustrated villa/living-room home base that welcomes players when they open the site or leave a party.
+- Fairy mascot animation #1, used in the home scene and the slide-in game menu.
+- A wand-themed **Open Menu** action with a sliding game drawer and sparkle styling.
+- A library view showing the three currently playable multiplayer modes.
+- Clearly marked future categories: Escape Rooms, Mini Games, Adventures and Creative Studio. These are presented as planned areas, not as finished games.
+- Responsive layout for desktop and mobile screens.
 
-### 2. The Missing Chapters
-- Rooms need at least 3 players.
-- The story has three sections: Beginning, Middle and Ending.
-- Each player secretly receives a section number to leave blank.
-- They write the other two sections. For example, a player assigned Section 2 writes Sections 1 and 3.
-- Submissions are kept private until the reveal, then grouped by section so everyone can read the different versions.
-- A completed story can be saved to the local gallery.
+### Three playable multiplayer modes
 
-### 3. Copycat Sketch
-- Rooms need at least 3 players.
-- Each player receives a private avatar reference to draw.
-- One target avatar is assigned to two different players; one of those artists is the secret copycat.
-- Players draw on a mouse- and touch-friendly canvas with colors, an eraser, undo and clear.
-- Drawings are revealed together, then players vote for the copycat.
-- A player's own drawing can be saved to the local gallery.
+1. **Murder Mystery** — private roles and clues, group and private room chat, timed discussion and voting.
+2. **The Missing Chapters** — players write assigned sections of a shared story, then reveal the results.
+3. **Copycat Sketch** — draw secret avatar references, reveal drawings and vote for the copycat.
 
-## Shared features
+All three modes use the same room-code multiplayer system and currently require at least 3 players.
 
-- One room works on computer and mobile browsers.
-- Five-character private room codes; up to 12 players per room.
-- Live lobby, player list, ready status and host start button.
-- Customizable emoji avatar, display name and color.
-- Floating chat panel in the corner, with one group conversation and a separate private thread for each other player in the room.
-- Basic chat rate limiting, message-length limits, report-to-host and host mute controls.
+### Shared features
+- Private five-character room codes and up to 12 players per room.
+- Host, player list, ready status, synchronized round flow and replay.
+- Customizable local avatar and display name.
+- Group chat and private messages between players in the same room.
+- Basic chat limits, report-to-host and host mute controls.
 - Local gallery for saved stories and drawings.
 
 ## Run it on Windows
 
 1. Install **Node.js LTS** from https://nodejs.org/.
-2. Extract the ZIP file.
+2. Extract this ZIP file.
 3. Open the extracted `Partwithme.exe` folder in VS Code, or open that folder in File Explorer.
-4. In VS Code choose **Terminal → New Terminal**.
-5. Make sure the terminal is inside the folder that contains `server.js` and `package.json`.
+4. In VS Code, choose **Terminal → New Terminal**.
+5. Confirm the terminal is in the folder containing `server.js` and `package.json`.
 6. Run:
 
    ```bash
    npm install
    ```
 
-7. When it finishes, run:
+7. Then run:
 
    ```bash
    npm start
@@ -59,47 +49,33 @@ Partwithme is a real-time browser party game made with Node.js, Express and Sock
 
 8. Open http://localhost:3000 in your browser.
 
-Keep the terminal open while playing. It is running the game server.
+Keep the terminal open while playing; it runs the game server.
 
-## Try a game with friends
+## Play with friends
 
-1. Open the site on one computer and choose a mode.
-2. Press **Create a party**.
-3. Share the five-character room code with two or more friends.
-4. Friends open the same site, enter the code and join.
-5. Everyone presses **Ready**. The host presses **Start the game**.
-6. Open the chat bubble at the bottom corner for group chat or a private player chat.
+1. Open the site and press **Open Menu**.
+2. Choose Murder Mystery, The Missing Chapters or Copycat Sketch.
+3. Press **Create a party** and share the five-character room code.
+4. Your friends open the same site and enter the code.
+5. Everyone presses **Ready**. The host starts the game.
 
-For testing on the same Wi-Fi, other devices can open `http://YOUR-COMPUTER-IP:3000`. To play from different homes, the app must be deployed to a Node.js host that supports WebSockets.
+For testing on the same Wi-Fi, other devices can use `http://YOUR-COMPUTER-IP:3000`. For play across different homes, deploy to a Node.js host that supports WebSockets.
 
-## Update the existing GitHub / Render deployment
+## Update an existing GitHub / Render deployment
 
-If the original Partwithme project is already in your GitHub repository, you do not need to create a new repository:
+If your existing repository is already connected to Render, you do not need a new repository or a second Render service. Make a backup of the current repository folder, then replace its project files with the contents of this ZIP and push the update to the same GitHub repository. Keep the same Render service and its existing start command (`npm start`).
 
-1. Extract this ZIP into a new folder.
-2. Copy the new `server.js`, `package.json`, `README.md` and the entire `public` folder into your existing repository, replacing the old files.
-3. Commit and push the changes to the same branch Render is watching.
-4. Render should deploy the new version. If it does not, open the service and choose **Manual Deploy → Deploy latest commit**.
-5. Open the same Render website address after deployment.
+## Important: what is and isn't implemented yet
 
-The Render build command should be `npm install`; the start command should be `npm start`.
+This version is a **2D web platform foundation**, not the full 3D social world yet. The cozy villa is an illustrated interactive home screen; the fairy GIF is included locally in `public/assets/fairy-menu.gif`. The existing multiplayer modes are real and server-backed.
 
-## Important: what is not connected yet
+The following are future development stages and are not connected in this build: a walkable 3D villa, 3D avatars, 3D first-person escape-room environments, Google sign-in, persistent accounts/friend lists, public matchmaking, and the additional mini-games/adventures/creator studio. Friends and public player discovery remain limited for safety; rooms are private and code-based.
 
-This is a **private-room playable prototype**, not a public social network and not ready for open matchmaking.
+## Project files
 
-- **Google sign-in is not implemented yet.** To connect it, the project needs a Google OAuth client, approved redirect URL, secure session handling, and a persistent account database. This build does not collect Google passwords or pretend that a local profile is verified.
-- **The persistent online-friends directory is not implemented yet.** The Friends page is a preview. For now, invite people you know with private room codes.
-- Public player search and stranger messaging are deliberately disabled. Public discovery should not be enabled until account protections, blocking, reporting workflows and active moderation are ready.
-- Room chat, private messages, rooms, drawings and scores live in server memory. Restarting or sleeping the server clears active rooms and chat history.
-- Avatars and the gallery are saved in that browser on that device. They do not sync to another device yet.
-- Reports are sent to the room host and host mute is available. This is only a basic room-level tool, not a full moderation team or reporting system.
-- The game currently uses simple illustrated emoji and CSS art. A generated art pack, animated character frames, more modes and a poster maker can be added in later builds.
-
-## Troubleshooting
-
-- **`npm` is not recognized:** Install Node.js LTS, then close and reopen VS Code.
-- **The site does not open:** Check that `npm start` is still running and visit `http://localhost:3000`.
-- **A friend cannot join from another home:** A local server is not public. Deploy it to a WebSocket-capable host and share the hosted HTTPS address.
-- **A room code stops working after a server restart:** Rooms are temporary and stored in memory in this build. Create a new room.
-- **Drawing submissions do not go through:** Try a simpler drawing and resubmit; the server limits the size of each image.
+- `server.js` — Express and Socket.IO multiplayer server.
+- `package.json` — Node dependencies and run commands.
+- `public/index.html` — platform pages and Magical Wonderland menu.
+- `public/style.css` — villa art, responsive styling and animations.
+- `public/app.js` — menu behavior, room flow, games, chat, avatar and gallery.
+- `public/assets/fairy-menu.gif` — the selected fairy animation #1.

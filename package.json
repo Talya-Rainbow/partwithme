@@ -1,8 +1,8 @@
 {
   "name": "partwithme-exe",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
-  "description": "Partwithme Party Studio: real-time creative and social-deduction party games",
+  "description": "Partwithme Magical Wonderland home and multiplayer Party Studio",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

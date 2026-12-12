@@ -8,7 +8,7 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 1_200_000 });
 app.use(express.static(path.join(__dirname, 'public')));
-app.get('/health', (_, res) => res.json({ ok: true, game: 'Partwithme.exe', version: '2.0-planning-build' }));
+app.get('/health', (_, res) => res.json({ ok: true, game: 'Partwithme.exe', version: '3.0-magical-wonderland' }));
 
 const rooms = new Map();
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -434,4 +434,4 @@ io.on('connection', socket => {
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log(`Partwithme.exe v2 running on http://localhost:${PORT}`));
+server.listen(PORT, () => console.log(`Partwithme.exe v3 running on http://localhost:${PORT}`));
