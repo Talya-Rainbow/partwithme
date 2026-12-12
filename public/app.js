@@ -5,9 +5,10 @@ const pages = ['home','mini','arcade','studio','lobby','game','friends','message
 const AVATARS = ['🦊','🐸','🐼','🐙','🐝','🦄','🐧','🐱','🐰','🐲','🦉','🐨','🐯','🐵','🐻‍❄️','🐹'];
 const COLORS = ['#8b72e8','#ed8eae','#60b7b0','#e6a24d','#6597d8','#db7b69','#88a96d','#a77cc7'];
 const MODES = {
-  mystery: { name:'Murder Mystery', emoji:'🕵️', description:'Someone in the room is hiding a secret. Can you solve the case?', min:3 },
+  mystery: { name:'Murder Mystery', emoji:'🕵️', description:'Explore the manor, collect evidence, compare alibis and catch the culprit.', min:3 },
   chapters: { name:'The Missing Chapters', emoji:'📚', description:'Each player leaves one assigned chapter blank and writes the other two.', min:3 },
-  copycat: { name:'Copycat Sketch', emoji:'🎨', description:'Draw another player’s avatar. Someone has the same target twice. Find the copycat.', min:3 }
+  copycat: { name:'Copycat Sketch', emoji:'🎨', description:'Draw another player’s avatar. Someone has the same target twice. Find the copycat.', min:3 },
+  quiz: { name:'Quiz Party', emoji:'🧠', description:'Race your friends through quick multiple-choice trivia rounds. Faster correct answers earn more points.', min:2 }
 };
 let profile = loadProfile();
 let me = null;
@@ -25,6 +26,8 @@ let gallery = loadGallery();
 let lobbyClock = null;
 let readerBook = null;
 let readerPage = 0;
+let mysterySketchDraft = null;
+let mysterySketchApi = null;
 
 function loadProfile(){
   try { return { name:'Mystery Guest', avatar:'🦊', color:COLORS[0], ...JSON.parse(localStorage.getItem('pwm_profile') || '{}') }; }
@@ -46,7 +49,7 @@ function showPage(page){
   const names={home:'The Villa',mini:'Star Catcher',arcade:'Lucky Capsules',studio:'Creative Studio',lobby:'Your room',game:'Game in progress',friends:'Friends',messages:'Messages',avatar:'My avatar',gallery:'Gallery'};
   $('topbarPage').textContent=names[page]||'Home';
   if(page==='avatar') renderAvatarEditor();
-  if(page==='studio') $('studioBackToVilla').textContent=(room?.mode==='copycat' && room?.phase==='playing')?'← Back to Copycat Sketch':'← Back to the Villa';
+  if(page==='studio') $('studioBackToVilla').textContent=(room && room.phase==='playing' && ['copycat','mystery'].includes(room.mode))?`← Back to ${room.mode==='mystery'?'Murder Mystery':'Copycat Sketch'}`:'← Back to the Villa';
   if(page==='mini') document.body.classList.add('mini-game-open'); else document.body.classList.remove('mini-game-open');
   if(page==='gallery') renderGallery();
   if(page==='arcade') window.dispatchEvent(new Event('pwm:capsule-screen-open')); 
@@ -83,7 +86,7 @@ $('launchCreativeStudio').addEventListener('click',()=>{closeWonderMenu();showPa
 $('menuCreativeStudio').addEventListener('click',()=>{closeWonderMenu();showPage('studio');});
 $('menuOpenLibrary').addEventListener('click',()=>{closeWonderMenu();openLibraryReader();});
 $('menuOpenCapsules').addEventListener('click',()=>{closeWonderMenu();window.Partwithme?.openArcade?.();});
-$('studioBackToVilla').addEventListener('click',()=>showPage(room?.mode==='copycat' && room?.phase==='playing' ? 'game' : 'home'));
+$('studioBackToVilla').addEventListener('click',()=>showPage(room && room.phase==='playing' && ['copycat','mystery'].includes(room.mode) ? 'game' : 'home'));
 $('arcadeBackToVilla').addEventListener('click',()=>showPage('home'));
 $('readWhileWaiting').addEventListener('click',openLibraryReader);
 $('closeLibraryReader').addEventListener('click',closeLibraryReader);
@@ -155,17 +158,22 @@ socket.on('villa:player-left',player=>window.dispatchEvent(new CustomEvent('pwm:
 socket.on('villa:player-emote',data=>window.dispatchEvent(new CustomEvent('pwm:villa-player-emote',{detail:data})));
 
 socket.on('room:update',next=>{
-  const oldPhase=room?.phase; const oldMode=room?.mode; room=next;
+  const pendingMysteryDraft = activePage==='studio' && room?.mode==='mystery' && room?.phase==='playing' ? $('mysterySketchCanvas')?.toDataURL('image/png') : null;
+  const oldPhase=room?.phase; const oldMode=room?.mode; const oldMysteryStage=room?.mysteryStage; room=next;
+  if(pendingMysteryDraft) mysterySketchDraft=pendingMysteryDraft;
   if(room.phase==='lobby'){
     if(!['lobby','studio','arcade','home','mini'].includes(activePage))showPage('lobby');
     if(activePage==='lobby')renderLobby();
   } else {
-    const editingCopycatInStudio=activePage==='studio' && room.mode==='copycat' && room.phase==='playing' && oldPhase==='playing' && oldMode==='copycat';
-    if(activePage!=='game' && !editingCopycatInStudio)showPage('game');
+    const editingGameInStudio=activePage==='studio' && ['copycat','mystery'].includes(room.mode) && room.phase==='playing' && oldPhase==='playing' && oldMode===room.mode;
+    if(activePage!=='game' && !editingGameInStudio)showPage('game');
     if(oldPhase===room.phase && oldMode===room.mode && room.mode==='copycat' && room.phase==='playing'){
       updateDrawingProgress();
     } else if(oldPhase===room.phase && oldMode===room.mode && room.mode==='chapters' && room.phase==='playing'){
       updateChapterProgress();
+    } else if(oldPhase===room.phase && oldMode===room.mode && room.mode==='mystery' && room.phase==='playing' && oldMysteryStage===room.mysteryStage){
+      const draft=$('mysterySketchCanvas'); if(draft) mysterySketchDraft=draft.toDataURL('image/png');
+      if(activePage==='game')renderMystery();
     } else renderGame();
   }
   if(room.groupMessages)chatCache.group=room.groupMessages.slice();
@@ -274,11 +282,12 @@ function renderGame(){
   const mode=MODES[room.mode]||MODES.mystery;
   $('gameKicker').textContent=`${mode.emoji} ${mode.name.toUpperCase()}`;
   $('gameTitle').textContent=mode.name;
-  $('gameSubtitle').textContent=room.phase==='results'?'The reveal is here.':room.phase==='voting'?'Time to make your final choice.':'Follow your private instructions and have fun.';
-  $('gamePhaseLabel').textContent=room.phase==='playing'?(room.mode==='mystery'?'DISCUSSION':room.mode==='chapters'?'WRITING':'DRAWING'):room.phase==='voting'?'VOTING':'REVEAL';
+  $('gameSubtitle').textContent=room.mode==='mystery' && room.phase==='playing' ? (room.mysteryStage==='investigation'?'Search the manor and collect evidence. Everyone gets two searches.':room.mysteryStage==='discussion'?'Compare keepsakes and alibis. Build your case before voting.':'The case is being prepared.') : room.mode==='quiz' && room.phase==='playing' ? 'Eight quick questions. Think fast and collect points for correct answers.' : room.phase==='results'?'The reveal is here.':room.phase==='voting'?'Time to make your final choice.':'Follow your private instructions and have fun.';
+  $('gamePhaseLabel').textContent=room.phase==='playing'?(room.mode==='mystery'?String(room.mysteryStage||'investigation').toUpperCase():room.mode==='chapters'?'WRITING':room.mode==='quiz'?'QUIZ ROUND':'DRAWING'):room.phase==='voting'?'VOTING':'REVEAL';
   if(room.deadline)startTimer(room.deadline);else $('gameTimer').textContent='—';
   if(room.mode==='mystery')renderMystery();
   else if(room.mode==='chapters')renderChapters();
+  else if(room.mode==='quiz')renderQuiz();
   else renderCopycat();
   bindReplay();
   lastRenderedPhase=room.phase;
@@ -298,22 +307,78 @@ function renderMystery(){
   const content=$('gameContent');
   if(room.phase==='playing'){
     const s=secretData||{};
+    const stage=room.mysteryStage||'investigation';
+    const places=room.mysteryPlaces||[];
+    const evidence=room.mysteryEvidence||[];
+    const mySearches=Number(room.mysterySearches?.[me?.playerId]||0);
+    const outOfSearches=mySearches>=2;
     const alreadyReady=Boolean(room.players.find(p=>p.id===me?.playerId)?.discussionReady);
-    content.innerHTML=`${gameIntro('🕯️','A mystery is unfolding','A fictional case, secret roles and a room full of suspicious people.')}
-      <div class="game-columns"><div class="panel mission-panel"><span class="kicker">YOUR SECRET ROLE</span><div class="role-badge ${roleClass(s.role)}">${esc(s.role||'Waiting for your role…')}</div><h3>Your private note</h3><p>${esc(s.clue||'Your role and clue will appear here privately.')}</p><div class="clue-strip">💡 ${esc(s.instruction||'Keep your eyes open and compare stories.')}</div><div class="discussion-box"><strong>Discuss with the group</strong><p>Use the chat bubble in the corner. You can send a group message or privately message another player.</p><button class="button button-primary" id="readyToVote" ${alreadyReady?'disabled':''}>${alreadyReady?'Ready — waiting…':'I’m ready to vote →'}</button><small>${room.phaseInfo?.discussionReady||0} players ready to vote</small></div></div>
-      <div class="panel case-panel"><span class="kicker">THE CASE FILE</span><div class="case-stamp">CASE Nº ${room.code}</div><h3>The missing keepsake</h3><p>A treasured object has vanished from a strange old building. Everyone has a reason to be curious, and one player knows more than they are saying.</p><div class="case-sketch">🔍 <span>CLUES ARE NOT ALWAYS THE WHOLE STORY</span></div><div class="case-tip">Keep your messages playful and in-character. The mystery is fictional.</div></div></div>`;
-    if(!alreadyReady)$('readyToVote').addEventListener('click',()=>{socket.emit('mystery:ready');$('readyToVote').disabled=true;$('readyToVote').textContent='Ready! Waiting for everyone…';});
+    const evidenceMarkup=evidence.length?evidence.map(item=>`<article class="mystery-evidence-card"><span>${esc(item.category||'CLUE')}</span><strong>${esc(item.title)}</strong><p>${esc(item.text)}</p><small>Found in ${esc((places.find(p=>p.id===item.placeId)||{}).name||item.placeId)} · by ${esc(item.foundBy)}</small></article>`).join(''):'<div class="mystery-empty-evidence"><span>🗂️</span><strong>Your evidence board is empty.</strong><small>Search the rooms to uncover the first clue.</small></div>';
+    const placesMarkup=places.map(place=>`<article class="mystery-location-card ${place.found?'searched':''}"><div class="mystery-location-icon">${esc(place.emoji)}</div><div class="mystery-location-copy"><strong>${esc(place.name)}</strong><small>${place.found?'Evidence collected':esc(place.action)}</small></div><button class="button ${place.found?'button-secondary':'button-primary'}" data-investigate="${esc(place.id)}" ${place.found||outOfSearches||stage!=='investigation'?'disabled':''}>${place.found?'Searched ✓':'Search'}</button></article>`).join('');
+    const sketches=(room.mysterySketches||[]).map(item=>`<article class="mystery-sketch-card"><img src="${item.drawing}" alt="${esc(item.name)}’s theory sketch"><div><span>${esc(item.avatar)}</span><strong>${esc(item.name)}</strong></div></article>`).join('');
+    const identityCard=`<div class="mystery-secret-strip"><div><span class="kicker">YOUR SECRET ROLE</span><strong class="role-badge ${roleClass(s.role)}">${esc(s.role||'Investigator')}</strong></div><div><span class="kicker">YOUR KEEPSAKE</span><strong>🎟️ ${esc(s.keepsake||'Loading…')}</strong></div><div><span class="kicker">YOUR ALIBI</span><strong>📍 ${esc(s.alibi||'Loading…')}</strong></div></div><p class="mystery-role-tip">${esc(s.instruction||'Compare information with your group.')}</p>${s.specialInfo?`<div class="clue-strip">🔎 ${esc(s.specialInfo)}</div>`:''}`;
+    const sketchCard=`<section class="panel mystery-sketch-panel"><div class="panel-heading-inline"><div><span class="kicker">OPTIONAL CREATIVE CLUE</span><h3>Sketch your theory</h3><p>Draw a suspect, a clue, or your theory. This is extra — you can solve the case without drawing.</p></div><button class="button button-secondary" id="openProStudioForMystery">Open ProStudio ↗</button></div><div class="mystery-sketch-tools"><button class="mystery-ink active" data-mystery-ink="#28233d" style="--ink:#28233d"></button><button class="mystery-ink" data-mystery-ink="#e66f8b" style="--ink:#e66f8b"></button><button class="mystery-ink" data-mystery-ink="#4b9d91" style="--ink:#4b9d91"></button><button class="mystery-ink" data-mystery-ink="#688bd4" style="--ink:#688bd4"></button><button class="mystery-ink" data-mystery-ink="#e3a247" style="--ink:#e3a247"></button><button class="mystery-ink" data-mystery-ink="#8c6acb" style="--ink:#8c6acb"></button><button class="tool-button" id="mysteryErase">Eraser</button><button class="tool-button" id="mysteryUndo">↶ Undo</button><button class="tool-button" id="mysteryClear">Clear</button><label>SIZE <input type="range" id="mysteryBrushSize" min="2" max="20" value="5"></label></div><canvas id="mysterySketchCanvas" width="640" height="300" aria-label="Optional sketch board"></canvas><div class="mystery-sketch-footer"><small id="mysterySketchStatus">Your sketch is optional. The group can see it after you share it.</small><button class="button button-primary" id="submitMysterySketch">Share sketch with the crew</button></div>${sketches?`<div class="mystery-sketch-gallery">${sketches}</div>`:''}</section>`;
+    if(stage==='investigation'){
+      content.innerHTML=`${gameIntro('🔍',room.mysteryTitle||'The Mystery Case',room.mysteryStory||'Search the manor to uncover what happened.')}<div class="mystery-progress-row"><div><b>${evidence.length} / ${places.length} clues found</b><small>Search turns used: ${mySearches} / 2</small></div><span class="mystery-progress-track"><i style="width:${Math.round(evidence.length/Math.max(1,places.length)*100)}%"></i></span></div><div class="mystery-secret-panel">${identityCard}</div><div class="mystery-columns"><section class="panel mystery-search-panel"><div class="panel-section-heading"><div><span class="kicker">EXPLORE THE MANOR</span><h3>Choose a place to investigate</h3></div><span class="search-count">${mySearches}/2 SEARCHES</span></div><div class="mystery-location-list">${placesMarkup}</div><p class="mystery-small-note">Each player gets two searches. Split up and bring your discoveries back to the group.</p></section><section class="panel mystery-evidence-panel"><div class="panel-section-heading"><div><span class="kicker">SHARED CASE FILE</span><h3>Evidence board</h3></div><span class="evidence-count">${evidence.length} CLUES</span></div><div class="mystery-evidence-list">${evidenceMarkup}</div></section></div>${sketchCard}`;
+      content.querySelectorAll('[data-investigate]').forEach(btn=>btn.addEventListener('click',async()=>{btn.disabled=true;btn.textContent='Searching…';const res=await emitAck('mystery:investigate',btn.dataset.investigate);if(!res?.ok){showToast(res?.error||'Could not search this place.');btn.disabled=false;btn.textContent='Search';}}));
+    } else {
+      content.innerHTML=`${gameIntro('💬','Put the clues together','Tell the group which keepsake and alibi you had. Check whether anyone’s story conflicts with the evidence.')}<div class="mystery-secret-panel">${identityCard}</div><div class="mystery-columns"><section class="panel mystery-evidence-panel"><div class="panel-section-heading"><div><span class="kicker">SHARED CASE FILE</span><h3>Evidence board</h3></div><span class="evidence-count">${evidence.length} CLUES</span></div><div class="mystery-evidence-list">${evidenceMarkup}</div></section><section class="panel mystery-discussion-panel"><span class="kicker">YOUR CREW</span><h3>Compare everyone’s story</h3><div class="mystery-suspect-list">${room.players.map(p=>`<div><span class="suspect-avatar" style="--player-color:${esc(p.color)}">${esc(p.avatar)}</span><strong>${esc(p.name)}</strong><small>${p.discussionReady?'Ready to accuse ✓':'Still discussing'}</small></div>`).join('')}</div><p class="mystery-small-note">Ask: “What keepsake did you have?” and “Where were you at ${esc(secretData?.time||'the time')}?” Look for the keepsake clue and the locked-location clue.</p><button class="button button-primary mystery-ready-button" id="readyToVote" ${alreadyReady?'disabled':''}>${alreadyReady?'Ready — waiting…':'I’m ready to accuse →'}</button><small class="mystery-ready-count">${room.phaseInfo?.discussionReady||0} / ${room.players.length} ready</small></section></div>${sketchCard}`;
+      if(!alreadyReady)$('readyToVote').addEventListener('click',()=>{socket.emit('mystery:ready');$('readyToVote').disabled=true;$('readyToVote').textContent='Ready! Waiting for everyone…';});
+    }
+    setupMysterySketchCanvas();
+    const openStudio=$('openProStudioForMystery');
+    if(openStudio)openStudio.addEventListener('click',()=>{showPage('studio');showToast('Draw in ProStudio, then choose “Send to Partwithme” in its top bar.');});
   } else if(room.phase==='voting'){
     const alreadyVoted=room.players.find(p=>p.id===me?.playerId)?.submitted;
-    content.innerHTML=`${gameIntro('🗳️','Who do you suspect?','Choose the player you think is hiding the biggest secret. You cannot change your vote.')}
-      <div class="panel voting-panel"><span class="kicker">YOUR FINAL ACCUSATION</span><div class="suspect-grid">${room.players.filter(p=>p.id!==me?.playerId).map(p=>`<button class="suspect-card" data-suspect="${p.id}" ${alreadyVoted?'disabled':''}><span class="suspect-avatar" style="--player-color:${esc(p.color)}">${esc(p.avatar)}</span><strong>${esc(p.name)}</strong><small>SELECT SUSPECT</small></button>`).join('')}</div><p class="hint-text">${room.votesSubmitted||0} votes submitted.</p></div>`;
+    const evidence=room.mysteryEvidence||[];
+    content.innerHTML=`${gameIntro('🗳️','Make your accusation','Choose the person whose keepsake or alibi does not fit the evidence. Your vote is final.')}<div class="panel mystery-vote-evidence"><span class="kicker">FINAL CHECK · ${evidence.length} CLUES COLLECTED</span>${evidence.map(item=>`<div><b>${esc(item.title)}</b><p>${esc(item.text)}</p></div>`).join('')}</div><div class="panel voting-panel"><span class="kicker">WHO TOOK THE ${esc((room.mysteryTitle||'MISSING OBJECT').toUpperCase())}?</span><div class="suspect-grid">${room.players.filter(p=>p.id!==me?.playerId).map(p=>`<button class="suspect-card" data-suspect="${p.id}" ${alreadyVoted?'disabled':''}><span class="suspect-avatar" style="--player-color:${esc(p.color)}">${esc(p.avatar)}</span><strong>${esc(p.name)}</strong><small>ACCUSE THIS PLAYER</small></button>`).join('')}</div><p class="hint-text">${room.votesSubmitted||0} votes submitted.</p></div>`;
     content.querySelectorAll('[data-suspect]').forEach(btn=>btn.addEventListener('click',async()=>{const res=await emitAck('mystery:vote',btn.dataset.suspect);if(!res?.ok)showToast(res?.error||'Vote failed.');else{content.querySelectorAll('[data-suspect]').forEach(b=>b.disabled=true);showToast('Your accusation is locked in.');}}));
   } else if(room.phase==='results'){
     const result=room.results||{};
-    content.innerHTML=`<div class="result-hero ${result.caught?'result-good':'result-chaos'}"><span class="result-symbol">${result.caught?'🏆':'🫣'}</span><span class="kicker">CASE CLOSED</span><h2>${esc(result.headline||'The mystery is over')}</h2><p>${result.caught?'The group found the culprit!':'The culprit escaped the group vote this time.'}</p></div><div class="panel reveal-panel"><span class="kicker">THE BIG REVEAL</span><div class="culprit-card"><span>🕵️</span><div><small>THE MYSTERY CULPRIT WAS</small><strong>${esc(result.culpritName||'Unknown')}</strong></div></div><p>${esc(result.clue||'The clues were revealed.')}</p><h3>How everyone voted</h3><div class="vote-recap">${(result.votes||[]).map(v=>`<div><span>${esc(v.voter)}</span><b>→ ${esc(v.targetName)}</b></div>`).join('')}</div><button class="button button-secondary" id="saveMystery">Save case file ♡</button>${hostReplayButton()}</div>`;
-    $('saveMystery').addEventListener('click',()=>saveToGallery('Murder Mystery Case File',`${result.headline||''}\nThe culprit was ${result.culpritName||'unknown'}.\n${result.clue||''}\n\n${(result.votes||[]).map(v=>`${v.voter} voted for ${v.targetName}`).join('\n')}`));
+    content.innerHTML=`<div class="result-hero ${result.caught?'result-good':'result-chaos'}"><span class="result-symbol">${result.caught?'🏆':'🫣'}</span><span class="kicker">CASE CLOSED</span><h2>${esc(result.headline||'The mystery is over')}</h2><p>${result.caught?'The group identified the culprit!':'The culprit was not correctly identified this time.'}</p></div><div class="panel reveal-panel"><span class="kicker">THE FULL REVEAL</span><div class="culprit-card"><span>🕵️</span><div><small>THE CULPRIT WAS</small><strong>${esc(result.culpritName||'Unknown')}</strong></div></div><h3>Why the clues pointed to them</h3><p>${esc(result.explanation||'The case evidence has been revealed.')}</p><div class="mystery-reveal-clues">${(result.evidence||[]).map(item=>`<article><span>${item.found?'FOUND':'NOT FOUND'}</span><strong>${esc(item.place)} · ${esc(item.title)}</strong><p>${esc(item.text)}</p></article>`).join('')}</div><h3>How everyone voted</h3><div class="vote-recap">${(result.votes||[]).map(v=>`<div><span>${esc(v.voter)}</span><b>→ ${esc(v.targetName)}</b></div>`).join('')}</div>${(result.sketches||[]).length?`<h3>Everyone’s case sketches</h3><div class="mystery-sketch-gallery">${result.sketches.map(item=>`<article class="mystery-sketch-card"><img src="${item.drawing}" alt="${esc(item.name)}’s theory sketch"><div><span>${esc(item.avatar)}</span><strong>${esc(item.name)}</strong></div></article>`).join('')}</div>`:''}<button class="button button-secondary" id="saveMystery">Save case file ♡</button>${hostReplayButton()}</div>`;
+    $('saveMystery').addEventListener('click',()=>saveToGallery('Murder Mystery Case File',`${result.headline||''}\nThe culprit was ${result.culpritName||'unknown'}.\n${result.explanation||''}\n\n${(result.votes||[]).map(v=>`${v.voter} voted for ${v.targetName}`).join('\n')}`));
   }
 }
+
+function setupMysterySketchCanvas(){
+  const canvas=$('mysterySketchCanvas');if(!canvas)return;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#fffdf9';ctx.fillRect(0,0,canvas.width,canvas.height);
+  let color='#28233d',eraser=false,size=5,drawing=false;
+  let history=[ctx.getImageData(0,0,canvas.width,canvas.height)];
+  const importImage=(dataUrl)=>new Promise(resolve=>{const img=new Image();img.onload=()=>{ctx.fillStyle='#fffdf9';ctx.fillRect(0,0,canvas.width,canvas.height);const scale=Math.min(canvas.width/img.width,canvas.height/img.height);const w=img.width*scale,h=img.height*scale;ctx.drawImage(img,(canvas.width-w)/2,(canvas.height-h)/2,w,h);history=[ctx.getImageData(0,0,canvas.width,canvas.height)];mysterySketchDraft=null;const status=$('mysterySketchStatus');if(status)status.textContent='ProStudio artwork imported. Share it with the crew when ready.';resolve(true);};img.onerror=()=>resolve(false);img.src=dataUrl;});
+  if(mysterySketchDraft){const img=new Image();img.onload=()=>{ctx.drawImage(img,0,0,canvas.width,canvas.height);history=[ctx.getImageData(0,0,canvas.width,canvas.height)];};img.src=mysterySketchDraft;}
+  function point(e){const rect=canvas.getBoundingClientRect();return{x:(e.clientX-rect.left)*canvas.width/rect.width,y:(e.clientY-rect.top)*canvas.height/rect.height};}
+  canvas.addEventListener('pointerdown',e=>{drawing=true;canvas.setPointerCapture(e.pointerId);const p=point(e);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=eraser?'#fffdf9':color;ctx.lineWidth=eraser?Math.max(18,size*3):size;ctx.lineTo(p.x+.1,p.y+.1);ctx.stroke();});
+  canvas.addEventListener('pointermove',e=>{if(!drawing)return;const p=point(e);ctx.lineTo(p.x,p.y);ctx.stroke();});
+  const stop=()=>{if(!drawing)return;drawing=false;ctx.closePath();history.push(ctx.getImageData(0,0,canvas.width,canvas.height));if(history.length>20)history.shift();};
+  canvas.addEventListener('pointerup',stop);canvas.addEventListener('pointercancel',stop);canvas.addEventListener('lostpointercapture',stop);
+  document.querySelectorAll('[data-mystery-ink]').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('[data-mystery-ink]').forEach(b=>b.classList.remove('active'));btn.classList.add('active');color=btn.dataset.mysteryInk;eraser=false;}));
+  $('mysteryErase').addEventListener('click',()=>{eraser=!eraser;$('mysteryErase').classList.toggle('active',eraser);});
+  $('mysteryBrushSize').addEventListener('input',e=>size=Number(e.target.value));
+  $('mysteryUndo').addEventListener('click',()=>{if(history.length>1)history.pop();ctx.putImageData(history[history.length-1],0,0);});
+  $('mysteryClear').addEventListener('click',()=>{ctx.fillStyle='#fffdf9';ctx.fillRect(0,0,canvas.width,canvas.height);history=[ctx.getImageData(0,0,canvas.width,canvas.height)];mysterySketchDraft=null;});
+  $('submitMysterySketch').addEventListener('click',async()=>{const compact=document.createElement('canvas');compact.width=520;compact.height=244;const cctx=compact.getContext('2d');cctx.fillStyle='#fffdf9';cctx.fillRect(0,0,compact.width,compact.height);cctx.drawImage(canvas,0,0,compact.width,compact.height);const image=compact.toDataURL('image/jpeg',.58);const res=await emitAck('mystery:sketch',image);if(!res?.ok){showToast(res?.error||'Could not share the sketch.');return;}mysterySketchDraft=canvas.toDataURL('image/png');$('mysterySketchStatus').textContent='Shared with everyone in the room! You can update it again.';showToast('Your theory sketch is on the case board.');});
+  mysterySketchApi={importImage};
+}
+
+function renderQuiz(){
+  const content=$('gameContent');
+  if(room.phase==='playing'){
+    const q=room.quizCurrent;
+    const self=room.players.find(p=>p.id===me?.playerId);
+    const alreadyAnswered=Boolean(self?.submitted);
+    const last=q?.lastReveal;
+    const reveal=last?`<div class="quiz-last-reveal"><span class="kicker">LAST QUESTION · ANSWER REVEALED</span><strong>${esc(last.correctAnswer)}</strong><p>${esc(last.explanation)}</p><small>${last.correctPlayers?.length?`Correct answers: ${last.correctPlayers.map(esc).join(', ')}`:'No one got that one right.'}</small></div>`:'';
+    if(!q){content.innerHTML=`${gameIntro('🧠','Quiz Party','Getting the next question ready…')}`;return;}
+    content.innerHTML=`${gameIntro('⚡','Quiz Party','Eight quick questions. Correct answers earn points, and faster answers earn a small bonus.')}<div class="quiz-score-strip">${room.players.map(p=>`<div class="quiz-player-score"><span class="suspect-avatar" style="--player-color:${esc(p.color)}">${esc(p.avatar)}</span><strong>${esc(p.name)}</strong><b>${Number(p.score||0)} pts</b><small>${p.submitted?'ANSWERED ✓':'THINKING…'}</small></div>`).join('')}</div>${reveal}<section class="panel quiz-question-panel"><div class="quiz-question-top"><span class="kicker">QUESTION ${(q.index||0)+1} OF ${q.total||8}</span><span class="quiz-progress-label">${q.answeredCount||0} / ${room.players.length} answered</span></div><div class="quiz-progress-track"><i style="width:${Math.round(((q.index||0)/Math.max(1,q.total||8))*100)}%"></i></div><h2>${esc(q.question)}</h2><div class="quiz-answer-grid">${q.options.map((option,index)=>`<button class="quiz-answer ${alreadyAnswered?'locked':''}" data-quiz-answer="${index}" ${alreadyAnswered?'disabled':''}><span>${String.fromCharCode(65+index)}</span><strong>${esc(option)}</strong></button>`).join('')}</div><p class="quiz-answer-status">${alreadyAnswered?'Your answer is locked. Watch the player list while everyone else answers.':'Pick your answer before the timer runs out. You cannot change it.'}</p></section>`;
+    content.querySelectorAll('[data-quiz-answer]').forEach(btn=>btn.addEventListener('click',async()=>{const option=Number(btn.dataset.quizAnswer);content.querySelectorAll('[data-quiz-answer]').forEach(b=>b.disabled=true);const res=await emitAck('quiz:answer',option);if(!res?.ok){showToast(res?.error||'Could not submit your answer.');renderGame();return;}showToast(res.correct?`Correct! +${res.points} points`:'Answer locked — next question soon!');}));
+  } else if(room.phase==='results'){
+    const result=room.results||{};
+    content.innerHTML=`<div class="result-hero result-good"><span class="result-symbol">🏆</span><span class="kicker">QUIZ COMPLETE</span><h2>${esc(result.headline||'Quiz Party finished!')}</h2><p>Great playing! Here’s how the scores landed.</p></div><div class="panel quiz-results-panel"><span class="kicker">FINAL LEADERBOARD</span><div class="quiz-leaderboard">${(result.leaderboard||[]).map((p,i)=>`<div class="quiz-leader-row ${i===0?'winner':''}"><span class="quiz-rank">${i===0?'🏆':`#${i+1}`}</span><span class="suspect-avatar" style="--player-color:#8b72e8">${esc(p.avatar)}</span><strong>${esc(p.name)}</strong><b>${Number(p.score||0)} pts</b></div>`).join('')}</div><h3>Answer review</h3><div class="quiz-recap-list">${(result.recap||[]).map((q,i)=>`<article><span>QUESTION ${i+1}</span><strong>${esc(q.question)}</strong><p class="quiz-correct-answer">✓ ${esc(q.options?.[q.correct]||'')}</p><small>${esc(q.explanation)}</small></article>`).join('')}</div>${hostReplayButton()}</div>`;
+  }
+}
+
 function renderChapters(){
   const content=$('gameContent');
   if(room.phase==='playing'){
@@ -470,11 +535,10 @@ window.addEventListener('message',async event=>{
   const data=event.data;
   if(!data || data.type!=='partwithme:prostudio-export' || typeof data.image!=='string' || !data.image.startsWith('data:image/png;base64,'))return;
   if(data.image.length>5_000_000){showToast('That image is too large to send to the game. Export a smaller canvas from ProStudio.');return;}
-  if(!room || room.mode!=='copycat' || room.phase!=='playing' || !drawState){showToast('Open ProStudio from an active Copycat Sketch drawing round to send artwork into the game.');return;}
-  const imported=await drawState.importImage(data.image);
-  if(!imported)return;
-  showPage('game');
-  showToast('Your ProStudio drawing is back in Copycat Sketch!');
+  if(!room || room.phase!=='playing'){showToast('Open ProStudio from an active game to send artwork into it.');return;}
+  if(room.mode==='copycat' && drawState){const imported=await drawState.importImage(data.image);if(!imported)return;showPage('game');showToast('Your ProStudio drawing is back in Copycat Sketch!');return;}
+  if(room.mode==='mystery' && mysterySketchApi){const imported=await mysterySketchApi.importImage(data.image);if(!imported)return;showPage('game');showToast('Your ProStudio drawing is on your mystery sketch board!');return;}
+  showToast('Open ProStudio from Copycat Sketch or Murder Mystery to send artwork into the game.');
 });
 
 // Small setup notes and helpers

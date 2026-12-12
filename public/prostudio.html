@@ -521,7 +521,7 @@
     <div class="grp" style="margin-left:auto;">
       <button class="tb" id="btnExportGif" style="display:none;">GIF</button>
       <button class="tb" id="btnExportVid" style="display:none;">Video</button>
-      <button class="tb" id="btnSendPartwithme" style="display:none;width:auto;padding:0 8px;background:#8b72e8;">Send to Copycat ↗</button>
+      <button class="tb" id="btnSendPartwithme" style="display:none;width:auto;padding:0 8px;background:#8b72e8;">Send to Partwithme ↗</button>
       <button class="tb" id="btnDownload" style="width:auto;padding:0 8px;background:var(--accent);">PNG</button>
     </div>
   </div>
@@ -2372,11 +2372,11 @@
     return mode === 'animation' ? getFrameCanvas(currentFrame) : getFrameCanvas(0);
   }
   function sendToPartwithme() {
-    if (window.parent === window) { showToast('Open ProStudio from a Copycat Sketch round to use this button.'); return; }
+    if (window.parent === window) { showToast('Open ProStudio from an active Partwithme game to use this button.'); return; }
     try {
       const c = currentExportCanvas();
       window.parent.postMessage({ type: 'partwithme:prostudio-export', image: c.toDataURL('image/png') }, window.location.origin);
-      showToast('Sent your drawing to Copycat Sketch');
+      showToast('Sent your drawing to Partwithme');
     } catch (error) { showToast('Could not send this drawing to Partwithme'); }
   }
   function downloadPNG() {
