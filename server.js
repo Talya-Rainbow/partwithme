@@ -9,7 +9,7 @@ const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 1_200_000 });
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules/three/build')));
-app.get('/health', (_, res) => res.json({ ok: true, game: 'Partwithme.exe', version: '4.0-interactive-villa' }));
+app.get('/health', (_, res) => res.json({ ok: true, game: 'Partwithme.exe', version: '5.0-prostudio-capsules-library' }));
 
 const rooms = new Map();
 const villaVisitors = new Map();
@@ -53,7 +53,7 @@ function publicRoom(room) {
     : [];
   return {
     code: room.code, hostId: room.hostId, mode: room.mode, modeInfo: MODE_INFO[room.mode],
-    phase: room.phase, deadline: room.deadline, players,
+    phase: room.phase, deadline: room.deadline, countdownEndsAt: room.countdownEndsAt || null, players,
     groupMessages: room.groupMessages.slice(-60),
     submissions: result && room.mode === 'chapters' ? room.submissions : {},
     drawings: drawingReveal,
@@ -70,6 +70,33 @@ function emitRoom(room) { io.to(room.code).emit('room:update', publicRoom(room))
 function clearRoomTimer(room) {
   if (room.timer) clearTimeout(room.timer);
   room.timer = null;
+}
+function clearCountdown(room, notify = true) {
+  if (room.countdownTimer) clearTimeout(room.countdownTimer);
+  room.countdownTimer = null;
+  const hadCountdown = Boolean(room.countdownEndsAt);
+  room.countdownEndsAt = null;
+  if (notify && hadCountdown) emitRoom(room);
+}
+function beginCountdown(room) {
+  const people = connectedPlayers(room);
+  const minimum = MODE_INFO[room.mode].min;
+  if (people.length < minimum) return false;
+  if (people.some(p => !p.ready)) return false;
+  clearCountdown(room, false);
+  room.countdownEndsAt = Date.now() + 10000;
+  room.countdownTimer = setTimeout(() => {
+    room.countdownTimer = null;
+    if (rooms.get(room.code) !== room || room.phase !== 'lobby') return;
+    const stillReady = connectedPlayers(room);
+    if (stillReady.length < MODE_INFO[room.mode].min || stillReady.some(p => !p.ready)) {
+      room.countdownEndsAt = null; emitRoom(room); return;
+    }
+    room.countdownEndsAt = null;
+    startGame(room);
+  }, 10000);
+  emitRoom(room);
+  return true;
 }
 function schedule(room, ms, fn) {
   clearRoomTimer(room);
@@ -104,13 +131,14 @@ function newRoom(data, socket) {
     code, mode, hostId: id, phase: 'lobby', players: new Map([[id, player]]), tokens: new Map([[token, id]]),
     groupMessages: [], privateMessages: new Map(), muted: new Set(), reports: [],
     secrets: {}, submissions: {}, drawings: {}, votes: {}, discussionReady: {}, results: null,
-    deadline: null, timer: null, caseData: null
+    deadline: null, timer: null, countdownEndsAt: null, countdownTimer: null, caseData: null
   };
   rooms.set(code, room);
   socket.join(code); socket.data.room = code; socket.data.playerId = id;
   return { room, player, token };
 }
 function addPlayer(room, data, socket) {
+  clearCountdown(room, false);
   const id = crypto.randomUUID();
   const token = crypto.randomBytes(24).toString('hex');
   const player = {
@@ -124,6 +152,7 @@ function addPlayer(room, data, socket) {
 }
 function startGame(room) {
   clearRoomTimer(room);
+  clearCountdown(room, false);
   const people = connectedPlayers(room);
   const minimum = MODE_INFO[room.mode].min;
   if (people.length < minimum) return;
@@ -275,11 +304,12 @@ function leaveRoom(socket, remove = false) {
   } else if (player) {
     player.connected = false; player.socketId = null;
   }
+  if (room.countdownEndsAt) clearCountdown(room, false);
   socket.leave(code); socket.data.room = null; socket.data.playerId = null;
   if (room.hostId === playerId) {
     const next = connectedPlayers(room)[0] || [...room.players.values()][0]; if (next) room.hostId = next.id;
   }
-  if (room.players.size === 0) { clearRoomTimer(room); rooms.delete(code); return; }
+  if (room.players.size === 0) { clearRoomTimer(room); clearCountdown(room, false); rooms.delete(code); return; }
   emitRoom(room);
 }
 
@@ -359,16 +389,19 @@ io.on('connection', socket => {
   socket.on('player:ready', () => {
     const room = rooms.get(socket.data.room); const player = activePlayer(room, socket.data.playerId);
     if (!player || room.phase !== 'lobby') return;
-    player.ready = !player.ready; emitRoom(room);
+    player.ready = !player.ready;
+    if (room.countdownEndsAt && !player.ready) clearCountdown(room, false);
+    emitRoom(room);
   });
   socket.on('game:start', () => {
     const room = rooms.get(socket.data.room);
     if (!room || room.hostId !== socket.data.playerId || room.phase !== 'lobby') return;
+    if (room.countdownEndsAt) { clearCountdown(room, false); emitRoom(room); return; }
     const people = connectedPlayers(room);
     const minimum = MODE_INFO[room.mode].min;
     if (people.length < minimum) return socket.emit('game:error', `${MODE_INFO[room.mode].name} needs at least ${minimum} players.`);
     if (people.some(p => !p.ready)) return socket.emit('game:error', 'Everyone needs to press Ready first.');
-    startGame(room);
+    beginCountdown(room);
   });
   socket.on('mystery:ready', () => {
     const room = rooms.get(socket.data.room); const id = socket.data.playerId;
@@ -468,4 +501,4 @@ io.on('connection', socket => {
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log(`Partwithme.exe v4 running on http://localhost:${PORT}`));
+server.listen(PORT, () => console.log(`Partwithme.exe v5 running on http://localhost:${PORT}`));

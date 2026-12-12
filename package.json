@@ -1,8 +1,8 @@
 {
   "name": "partwithme-exe",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "private": true,
-  "description": "Partwithme Magical Wonderland with an interactive 3D social villa and playable mini game",
+  "description": "Partwithme Magical Wonderland with ProStudio, a 3D social villa, capsule mini-games and a library",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

@@ -23,6 +23,7 @@
         <button class="nav-item" data-page="messages"><span class="nav-icon">▤</span> Messages</button>
         <button class="nav-item" data-page="avatar"><span class="nav-icon">◉</span> My avatar</button>
         <button class="nav-item" data-page="gallery"><span class="nav-icon">▧</span> Gallery</button>
+        <button class="nav-item" data-page="studio"><span class="nav-icon">✎</span> Creative Studio <span class="nav-tag">PRO</span></button>
       </nav>
       <div class="sidebar-spacer"></div>
       <div class="profile-mini">
@@ -30,7 +31,7 @@
         <div class="profile-details"><strong id="miniName">Mystery Guest</strong><small>LOCAL PROFILE</small></div>
         <button class="icon-button" data-page="avatar" aria-label="Edit profile">⚙</button>
       </div>
-      <div class="sidebar-foot"><span class="status-dot"></span> MAGICAL WONDERLAND <span class="version">v3.0</span></div>
+      <div class="sidebar-foot"><span class="status-dot"></span> MAGICAL WONDERLAND <span class="version">v5.0</span></div>
     </aside>
 
     <main class="main-area">
@@ -83,12 +84,16 @@
               </div>
               <div class="menu-section-intro solo-menu-intro"><span>✦ PLAY RIGHT NOW</span><small>Jump into a game without waiting for a party.</small></div>
               <button class="solo-launch-card" id="launchStarCatcher"><span class="solo-launch-icon">🌟</span><span><b>Star Catcher</b><small>Collect glowing stars in a tiny magical challenge.</small><em>SOLO MINI GAME · 60 SECONDS</em></span><span class="solo-launch-arrow">↗</span></button>
+              <button class="solo-launch-card capsule-launch-card" id="launchCapsules"><span class="solo-launch-icon">🟣</span><span><b>Lucky Capsule Machine</b><small>Turn the knob and get a surprise mini-game.</small><em>6 RANDOM MINI-GAMES</em></span><span class="solo-launch-arrow">↗</span></button>
+              <button class="solo-launch-card studio-launch-card" id="launchCreativeStudio"><span class="solo-launch-icon">🎨</span><span><b>Creative Studio · ProStudio</b><small>Draw, use layers, make frame-by-frame animations and save your projects.</small><em>FULL DRAWING + ANIMATION EDITOR</em></span><span class="solo-launch-arrow">↗</span></button>
+              <div class="menu-coming-heading"><span>✦ LITTLE THINGS TO DO</span><small>Explore while your friends are getting ready</small></div>
+              <div class="villa-activity-shortcuts"><button id="menuOpenLibrary">📚 Open the story library</button><button id="menuOpenCapsules">🎁 Try a surprise mini-game</button></div>
               <div class="menu-coming-heading"><span>✦ MORE WORLDS TO EXPLORE</span><small>These will unlock as they are built</small></div>
               <div class="future-game-grid">
                 <div class="future-game-card"><span>🚪</span><div><b>Escape Rooms</b><small>First-person puzzle adventures</small></div><em>IN DEVELOPMENT</em></div>
                 <div class="future-game-card"><span>🎮</span><div><b>More Mini Games</b><small>Little games for a spare minute</small></div><em>IN DEVELOPMENT</em></div>
                 <div class="future-game-card"><span>🌙</span><div><b>Adventures</b><small>Explore bigger interactive stories</small></div><em>IN DEVELOPMENT</em></div>
-                <div class="future-game-card"><span>🪄</span><div><b>Creative Studio</b><small>Make stories, maps and games</small></div><em>IN DEVELOPMENT</em></div>
+                <button class="future-game-card future-game-button" id="menuCreativeStudio"><span>🪄</span><div><b>Creative Studio</b><small>Draw and animate in ProStudio</small></div><em>OPEN STUDIO ↗</em></button>
               </div>
             </div>
             <div class="menu-panel-footer"><div><span class="menu-selected-label">SELECTED MULTIPLAYER GAME</span><strong id="menuSelectedMode">Murder Mystery</strong></div><button class="button menu-start-button" id="menuCreateParty">Create a party <span>↗</span></button></div>
@@ -108,11 +113,35 @@
           </div>
         </div>
       </section>
+      <section class="page" id="page-arcade">
+        <div class="mini-game-page">
+          <div class="mini-game-heading"><div><span class="kicker">TURN THE KNOB · GET A SURPRISE</span><h1>Lucky Capsules<span class="accent-dot">.</span></h1><p>Every capsule hides a different quick mini-game. You never know which one you'll get.</p></div><button class="button button-secondary" id="arcadeBackToVilla">← Back to the Villa</button></div>
+          <div class="capsule-layout">
+            <div class="panel capsule-machine-card">
+              <div class="capsule-machine-art" id="capsuleMachineArt"><div class="capsule-globe"><span>✦</span><span>✧</span><span>★</span><span>✧</span><span>✦</span></div><div class="capsule-base"><div class="capsule-slot"></div><div class="capsule-knob">↻</div></div></div>
+              <h2>The surprise machine</h2><p>Press the knob and a random mini-game capsule will roll out.</p>
+              <button class="button button-primary" id="spinCapsule">Turn the knob ✨</button>
+              <div class="capsule-result" id="capsuleResult" aria-live="polite">Your next little adventure is waiting inside.</div>
+            </div>
+            <div class="panel capsule-game-card">
+              <div class="capsule-game-top"><span class="kicker">YOUR MINI-GAME</span><span class="capsule-game-pill" id="capsuleGameTag">WAITING FOR A CAPSULE</span></div>
+              <div id="capsuleGameArea" class="capsule-game-area"><div class="capsule-game-placeholder"><span>🎁</span><h2>Nothing opened yet</h2><p>Turn the capsule machine to discover a game.</p></div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" id="page-studio">
+        <div class="studio-page-heading"><div><span class="kicker">DRAW · LAYER · ANIMATE</span><h1>Creative Studio<span class="accent-dot">.</span></h1><p>Powered by your ProStudio drawing and animation editor.</p></div><div class="studio-heading-actions"><button class="button button-secondary" id="studioBackToVilla">← Back to the Villa</button><a class="button button-primary" href="/prostudio.html" target="_blank" rel="noopener">Open ProStudio in a new tab ↗</a></div></div>
+        <div class="studio-frame-wrap"><iframe id="proStudioFrame" src="/prostudio.html" title="ProStudio drawing and animation editor" loading="lazy" allow="clipboard-read; clipboard-write"></iframe></div>
+        <p class="studio-note">Your ProStudio projects are saved in this browser on this device. Use its PNG/GIF/Video export tools to save artwork files.</p>
+      </section>
+
       <section class="page" id="page-lobby">
         <div class="page-heading-row"><div><span class="kicker">YOUR PARTY IS FORMING</span><h1>Waiting room<span class="accent-dot">.</span></h1></div><button class="button button-secondary" id="leaveLobby">← Leave room</button></div>
         <div class="room-banner"><div><span class="kicker">ROOM CODE · SHARE WITH YOUR FRIENDS</span><strong class="room-code" id="roomCodeDisplay">-----</strong></div><button class="button button-light" id="copyRoomCode">Copy code ⧉</button><div class="room-banner-decoration">✳</div></div>
         <div class="lobby-layout">
-          <div class="panel players-panel"><div class="panel-title-row"><div><span class="kicker">THE CREW</span><h2>Players <span id="playerCount">0</span><small>/ 12</small></h2></div><span class="tiny-status"><i></i> LIVE</span></div><div id="lobbyPlayers" class="player-list"></div><div class="lobby-actions"><button class="button button-secondary" id="readyButton">I'm ready ✓</button><button class="button button-primary hidden" id="startButton">Start the game ↗</button><p id="lobbyHint" class="hint-text"></p></div></div>
+          <div class="panel players-panel"><div class="panel-title-row"><div><span class="kicker">THE CREW</span><h2>Players <span id="playerCount">0</span><small>/ 12</small></h2></div><span class="tiny-status"><i></i> LIVE</span></div><div id="lobbyPlayers" class="player-list"></div><div class="lobby-actions"><button class="button button-secondary" id="readyButton">I'm ready ✓</button><button class="button button-primary hidden" id="startButton">Start countdown ↗</button><p id="lobbyHint" class="hint-text"></p><div class="lobby-countdown" id="lobbyCountdown" aria-live="polite"></div><button class="button button-light" id="readWhileWaiting">📖 Read a book while you wait</button></div></div>
           <div class="panel lobby-mode-panel"><div class="mode-panel-art" id="lobbyModeArt">🕵️</div><span class="kicker">TODAY'S GAME</span><h2 id="lobbyModeName">Murder Mystery</h2><p id="lobbyModeDescription">Someone in the room is hiding a secret. Can you solve the case?</p><div class="rule-list"><div><span>01</span> Everyone presses Ready.</div><div><span>02</span> The host starts the game.</div><div><span>03</span> Follow your private instructions.</div></div><div class="host-note">HOST CONTROLS THE START</div></div>
         </div>
         <div class="room-chat-inline" id="lobbyChatMount"></div>
@@ -148,12 +177,26 @@
       <footer class="app-footer"><span>PARTWITHME.EXE <b>·</b> PARTY STUDIO</span><span>Make memories. Not trouble. ✦</span></footer>
     </main>
   </div>
+
+  <div class="library-reader-backdrop" id="libraryReader" aria-hidden="true">
+    <div class="library-reader-panel" role="dialog" aria-modal="true" aria-labelledby="libraryReaderTitle">
+      <div class="library-reader-top"><div><span class="kicker">THE VILLA LIBRARY</span><h2 id="libraryReaderTitle">Choose a book</h2></div><button id="closeLibraryReader" class="reader-close" aria-label="Close library">×</button></div>
+      <div id="libraryBookShelf" class="library-book-shelf"></div>
+      <div id="libraryOpenBook" class="library-open-book hidden">
+        <div class="book-page-mark">✦ <span id="bookPageNumber">PAGE 1</span> ✦</div><h3 id="bookPageHeading"></h3><p id="bookPageText"></p>
+        <div class="book-page-controls"><button class="button button-secondary" id="bookPrevious">← Previous</button><button class="button button-light" id="bookBackToShelf">Bookshelf</button><button class="button button-primary" id="bookNext">Next page →</button></div>
+      </div>
+      <p class="reader-footnote" id="readerFootnote">You can keep reading during the lobby countdown. When the game begins, the book closes and the game opens automatically.</p>
+    </div>
+  </div>
+  <div class="game-door-transition" id="gameDoorTransition" aria-hidden="true"><div class="door-scene"><div class="door-light"><span>✦</span><strong>YOUR GAME IS READY</strong><small>Entering the story…</small></div><div class="door-leaf door-left"></div><div class="door-leaf door-right"></div></div></div>
   <aside id="roomChatDock" class="room-chat-dock is-hidden collapsed"></aside>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <div id="modalMount"></div>
   <script src="/socket.io/socket.io.js"></script>
   <script src="app.js"></script>
   <script src="minigame.js"></script>
+  <script src="capsules.js"></script>
   <script type="module" src="villa.js"></script>
 </body>
 </html>

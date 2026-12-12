@@ -21,7 +21,7 @@ if not exist "node_modules\express\package.json" (
 echo.
 echo Starting Partwithme.exe...
 echo When the server says it is running, open http://localhost:3000
- echo Keep this window open while playing.
+echo Keep this window open while playing.
 echo.
 call npm start
 pause

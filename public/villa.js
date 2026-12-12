@@ -168,6 +168,28 @@ function createScene() {
   const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(.42,1),mat('#dfc7ff',.25,{emissive:'#ba9cff',emissiveIntensity:.75,transparent:true,opacity:.9})); crystal.position.y=1.05; fairy.add(crystal);
   const tinyStar=new THREE.Mesh(new THREE.OctahedronGeometry(.22),mat('#ffdfa0',.2,{emissive:'#ffd98a',emissiveIntensity:1.4})); tinyStar.position.y=1.75; fairy.add(tinyStar);
   const fairyLabel=makeLabel('FAIRY MENU  ✨','#ffe9b9'); fairyLabel.position.set(0,2.65,0); fairy.add(fairyLabel); addSparkles(fairy,0,1.3,0,11);
+  // A little creative desk: the ProStudio editor opens when visitors interact with it.
+  const studioDesk = new THREE.Group(); studioDesk.position.set(-4.65,0,-.15); scene.add(studioDesk);
+  box(studioDesk,[2.35,.18,1.05],[0,.86,0],mat('#b78676'));
+  for(const x of [-.98,.98]) for(const z of [-.34,.34]) box(studioDesk,[.13,.86,.13],[x,.42,z],mat('#805e70'));
+  box(studioDesk,[1.12,1.25,.1],[0,1.58,-.39],mat('#eee2d1'));
+  box(studioDesk,[.94,1.07,.035],[0,1.58,-.32],mat('#c6a9d7'));
+  for(const [x,y,c] of [[-.24,1.72,'#e58ca9'],[.12,1.55,'#f4cf75'],[.28,1.86,'#79b6a2'],[-.12,1.36,'#7f91cb']]){
+    const dab=new THREE.Mesh(new THREE.SphereGeometry(.09,10,8),mat(c));dab.position.set(x,y,-.285);studioDesk.add(dab);
+  }
+  cylinder(studioDesk,.17,.2,.25,[-.78,1.08,.08],mat('#d8a85f'));
+  const studioLabel=makeLabel('DRAW + ANIMATE','#fff0c5');studioLabel.position.set(0,2.45,-.25);studioDesk.add(studioLabel);
+
+  // Capsule dispenser beside the arcade: a little surprise game comes out of it.
+  const capsuleMachine = new THREE.Group(); capsuleMachine.position.set(7.15,0,-.55); scene.add(capsuleMachine);
+  cylinder(capsuleMachine,.72,.82,1.18,[0,.62,0],mat('#8b6ea6'));
+  const globe = new THREE.Mesh(new THREE.SphereGeometry(.65,24,18),new THREE.MeshPhysicalMaterial({color:'#d9c9f1',roughness:.16,metalness:.04,transparent:true,opacity:.46,clearcoat:1}));globe.position.y=1.62;globe.castShadow=true;capsuleMachine.add(globe);
+  const capsuleColors=['#f19ab4','#f1d27b','#8ec9bd','#a9a0e0','#f2b28c','#a9c4e4'];
+  for(let i=0;i<9;i++){const cap=new THREE.Mesh(new THREE.SphereGeometry(.16,12,10),mat(capsuleColors[i%capsuleColors.length]));cap.position.set(Math.sin(i*2.3)*.38,1.34+(i%3)*.21,Math.cos(i*2.3)*.35);capsuleMachine.add(cap);}
+  const knob=cylinder(capsuleMachine,.15,.15,.14,[.57,.62,.35],mat('#f5d99b'));knob.rotation.x=Math.PI/2;
+  box(capsuleMachine,[.47,.34,.08],[0,.27,.69],mat('#584568'));
+  const capsuleLabel=makeLabel('LUCKY CAPSULES','#fff0c5');capsuleLabel.position.set(0,2.55,0);capsuleMachine.add(capsuleLabel);
+
   // Small rug and framed art.
   const rug=new THREE.Mesh(new THREE.CylinderGeometry(3.4,3.4,.06,64),mat('#967ca8')); rug.scale.set(1.15,1,.56); rug.position.set(0,.04,2.7); scene.add(rug);
   box(scene,[1.8,1.25,.15],[-7.1,4.15,-7.7],mat('#d9b7be'));
@@ -175,7 +197,7 @@ function createScene() {
   const artStar=new THREE.Mesh(new THREE.OctahedronGeometry(.34),mat('#b08ddb',.4,{emissive:'#9d7ccb',emissiveIntensity:.4})); artStar.position.set(-7.1,4.15,-7.5); scene.add(artStar);
 
   player = createCharacter(visitorInfo.name, visitorInfo.avatar, visitorInfo.color, true); player.position.set(0,0,6.2); scene.add(player);
-  colliders.push({x:0,z:4.5,r:1.55},{x:7.1,z:2.6,r:.85},{x:-7.65,z:-1,r:.85},{x:-5.3,z:-3.8,r:.65},{x:5.1,z:-6.6,r:1.1});
+  colliders.push({x:0,z:4.5,r:1.55},{x:7.1,z:2.6,r:.85},{x:7.15,z:-.55,r:.8},{x:-7.65,z:-1,r:.85},{x:-5.3,z:-3.8,r:.65},{x:-4.65,z:-.15,r:.8},{x:5.1,z:-6.6,r:1.1});
 }
 function resize() {
   if(!renderer || !camera) return;
@@ -195,8 +217,10 @@ function nearestTarget() {
     {id:'fairy',x:-5.3,z:-3.8,r:1.6,prompt:'Open the fairy menu',action:()=>window.Partwithme?.openMenu?.()},
     {id:'sofa',x:0,z:4.5,r:2.0,prompt:'Take a seat on the sofa',action:sitDown},
     {id:'portal',x:5.1,z:-5.3,r:2.0,prompt:'Enter the Star Garden portal',action:()=>window.Partwithme?.openMiniGame()},
-    {id:'arcade',x:7.1,z:2.6,r:1.7,prompt:'Play the arcade mini game',action:()=>window.Partwithme?.openMiniGame()},
-    {id:'books',x:-7.65,z:-1,r:1.7,prompt:'Look through the villa library',action:()=>window.Partwithme?.showToast('A little note says: “The best stories start together.”')}
+    {id:'arcade',x:7.1,z:2.6,r:1.7,prompt:'Play Star Catcher at the arcade',action:()=>window.Partwithme?.openMiniGame()},
+    {id:'capsules',x:7.15,z:-.55,r:1.65,prompt:'Turn the Lucky Capsule Machine',action:()=>window.Partwithme?.openArcade?.()},
+    {id:'books',x:-7.65,z:-1,r:1.7,prompt:'Choose a book and read it',action:()=>window.Partwithme?.openLibrary?.()},
+    {id:'studio',x:-4.65,z:-.15,r:1.7,prompt:'Draw and animate in ProStudio',action:()=>window.Partwithme?.openStudio?.()}
   ];
   return targets.find(t=>Math.hypot(p.x-t.x,p.z-t.z)<t.r)||null;
 }

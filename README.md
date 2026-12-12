@@ -1,6 +1,6 @@
-# Partwithme.exe — Magical Wonderland (v4.0)
+# Partwithme.exe — Magical Wonderland (v5.0)
 
-Partwithme is a browser-based game platform prototype. Version 4 replaces the illustrated home screen with a **walkable 3D Villa**, adds a shared live visitor space, and includes a fully playable solo mini-game. It keeps the existing server-backed party modes from the previous build.
+Partwithme is a browser-based game platform prototype. Version 5 keeps the walkable Villa and adds the uploaded ProStudio drawing/animation editor, readable library books, a capsule mini-game machine with ten random mini-games and a server-controlled 10-second lobby countdown. The previous build introduced the **walkable 3D Villa**, a shared live visitor space and the existing server-backed party modes; this edition keeps those features.
 
 ## What's actually playable in this build
 
@@ -9,14 +9,25 @@ Partwithme is a browser-based game platform prototype. Version 4 replaces the il
 - A controllable 3D player character whose display name, avatar and color come from the local profile.
 - Move with **WASD** or **arrow keys**. Hold **Shift** to run. Press **E** or use the on-screen Interact button near an object.
 - On phones and tablets, use the on-screen directional pad.
-- Interactions: visit the fairy to open the magical menu; sit on the sofa; browse the library; or enter the Star Garden through the portal / arcade cabinet.
-- The selected Fairy Animation #1 is included locally at `public/assets/fairy-menu.gif`.
+- Interactions: visit the fairy to open the magical menu; sit on the sofa; open the readable story library; use the ProStudio drawing desk; turn the Lucky Capsule Machine; or enter the Star Garden through the portal / arcade cabinet.
+- The selected Fairy Animation #1 is included locally at `public/assets/fairy-menu.gif` and used by the Villa and magical menu.
 
 ### Shared Villa visitors
 - Visitors connected to the same running Partwithme server appear together in the Villa.
 - Player movement and preset wave/sparkle emotes are synchronized through Socket.IO.
 - The public Villa has **no open text chat and no stranger DMs**. This keeps the shared hangout lightweight while safety and account systems are still being developed.
 - Visitor presence is temporary. There are no persistent online accounts in this version.
+
+### Creative Studio — ProStudio
+- The exact uploaded `ProStudio (5)(3).html` editor is included at `public/prostudio.html` and embedded in the Creative Studio page.
+- During a Copycat Sketch drawing round, players can open ProStudio and use its **Send to Copycat** button to bring their PNG artwork back into the round before submitting.
+- Drawing and animation projects remain saved by ProStudio in this browser's local storage. This is a local editor, not a shared multiplayer canvas.
+- Use ProStudio's own PNG, GIF and Video export controls to export artwork.
+
+### Villa library and capsule machine
+- Walk to the library shelves and press **E** to open four original short stories. Choose a book and turn pages.
+- The book reader is also available from the party lobby while the 10-second countdown runs. The game automatically opens when the server countdown reaches zero.
+- Walk to the capsule dispenser or choose Lucky Capsules from the fairy menu. Each turn picks one of ten playable quick games: Pocket Memory, Color Rush, Word Scramble, Pattern Echo, Quick Maths, Super Snap, Odd One Out, Number Dash, Emoji Count or Tiny Trivia.
 
 ### Playable solo game: Star Catcher
 - Reach the mini-game from the Star Garden portal, the arcade cabinet or the fairy menu.
@@ -32,7 +43,7 @@ These remain in the project and use the existing Socket.IO room server. Each nee
 2. **The Missing Chapters** — players write their assigned story sections, then reveal the group's results.
 3. **Copycat Sketch** — draw assigned avatar references, reveal drawings and vote.
 
-Also included: five-character private room codes, up to 12 players, host controls, ready status, replay, local avatar editor, local gallery, group/private chat inside private game rooms, chat rate limits, report-to-host and host mute.
+Also included: five-character private room codes checked by the server before assignment, up to 12 players, host controls, ready status, server-controlled 10-second start countdown, replay, local avatar editor, local gallery, group/private chat inside private game rooms, chat rate limits, report-to-host and host mute.
 
 ## Run on Windows
 
@@ -67,12 +78,12 @@ The 3D renderer is served from the installed Three.js package by the local serve
 ## Current boundaries — not pretending these are done
 
 This is the first playable Villa foundation, not yet the complete Partwithme universe. The following are **not implemented yet**:
-- First-person escape-room adventures and larger 3D worlds.
+- First-person escape-room adventures and larger 3D worlds. The current door transition is a 2D visual effect, not yet a walk-through 3D doorway.
 - Full avatar customization with separate clothing/body parts, animations and emotes beyond the current preset wave/sparkle.
 - Persistent accounts, Google sign-in, verified age/account flow, online friends list, friend requests and saved cloud profiles.
 - Private personal villas, friend-group invites into a private Villa, and persistent progression.
-- Creative Studio with player-made maps, stories and publishable games.
-- More mini-games, large adventures, obbies and the full discovery/recommendation system.
+- Player-made maps, stories and publishable games. The ProStudio drawing/animation editor is available now, but multiplayer co-editing and publishing are not.
+- Additional mini-games beyond the ten capsule games, large adventures, obbies and the full discovery/recommendation system.
 
 The shared public Villa currently supports anonymous display-name/avatar presence and preset emotes only. Private room chat remains confined to code-based party rooms. Do not treat Google sign-in or stranger messaging as available yet.
 
@@ -89,4 +100,6 @@ If the earlier `partwithme` repository and Render service are still being used, 
 - `public/app.js` — navigation, profiles, multiplayer rooms, party modes and chat.
 - `public/villa.js` — Three.js Villa scene, movement, interactions and synchronized visitors.
 - `public/minigame.js` — Star Catcher game logic.
+- `public/capsules.js` — ten playable capsule mini-games.
+- `public/prostudio.html` — the original uploaded ProStudio editor, embedded in Creative Studio.
 - `public/assets/fairy-menu.gif` — selected Fairy Animation #1.

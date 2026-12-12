@@ -1,7 +1,7 @@
 'use strict';
 const socket = io();
 const $ = id => document.getElementById(id);
-const pages = ['home','mini','lobby','game','friends','messages','avatar','gallery'];
+const pages = ['home','mini','arcade','studio','lobby','game','friends','messages','avatar','gallery'];
 const AVATARS = ['🦊','🐸','🐼','🐙','🐝','🦄','🐧','🐱','🐰','🐲','🦉','🐨','🐯','🐵','🐻‍❄️','🐹'];
 const COLORS = ['#8b72e8','#ed8eae','#60b7b0','#e6a24d','#6597d8','#db7b69','#88a96d','#a77cc7'];
 const MODES = {
@@ -22,6 +22,9 @@ let countdown = null;
 let lastRenderedPhase = '';
 let lastMessageCount = 0;
 let gallery = loadGallery();
+let lobbyClock = null;
+let readerBook = null;
+let readerPage = 0;
 
 function loadProfile(){
   try { return { name:'Mystery Guest', avatar:'🦊', color:COLORS[0], ...JSON.parse(localStorage.getItem('pwm_profile') || '{}') }; }
@@ -34,15 +37,19 @@ function esc(value){ return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'
 function showToast(message){ const toast=$('toast'); toast.textContent=message; toast.classList.add('show'); clearTimeout(showToast.timer); showToast.timer=setTimeout(()=>toast.classList.remove('show'),2600); }
 function showPage(page){
   if (!pages.includes(page)) return;
+  const previousPage=activePage;
   activePage=page;
+  if(page==='game'){ closeLibraryReader(); if(previousPage==='lobby') playGameDoorTransition(); }
   pages.forEach(p=>$(`page-${p}`).classList.toggle('active',p===page));
   document.querySelectorAll('[data-page]').forEach(el=>el.classList.toggle('active',el.dataset.page===page));
   $('returnToParty').classList.toggle('hidden',!room || page==='lobby' || page==='game');
-  const names={home:'The Villa',mini:'Star Catcher',lobby:'Your room',game:'Game in progress',friends:'Friends',messages:'Messages',avatar:'My avatar',gallery:'Gallery'};
+  const names={home:'The Villa',mini:'Star Catcher',arcade:'Lucky Capsules',studio:'Creative Studio',lobby:'Your room',game:'Game in progress',friends:'Friends',messages:'Messages',avatar:'My avatar',gallery:'Gallery'};
   $('topbarPage').textContent=names[page]||'Home';
   if(page==='avatar') renderAvatarEditor();
+  if(page==='studio') $('studioBackToVilla').textContent=(room?.mode==='copycat' && room?.phase==='playing')?'← Back to Copycat Sketch':'← Back to the Villa';
   if(page==='mini') document.body.classList.add('mini-game-open'); else document.body.classList.remove('mini-game-open');
   if(page==='gallery') renderGallery();
+  if(page==='arcade') window.dispatchEvent(new Event('pwm:capsule-screen-open')); 
   if(page==='messages') renderMessagesPage();
   if(page==='lobby' || page==='game') renderChatDock();
   if(page!=='lobby' && page!=='game') hideChatDock();
@@ -71,12 +78,24 @@ document.querySelectorAll('.mode-card').forEach(card=>card.addEventListener('cli
 $('heroCreate').addEventListener('click',()=>{ closeWonderMenu(); createRoom(); });
 $('openWonderMenu').addEventListener('click',openWonderMenu);
 $('launchStarCatcher').addEventListener('click',()=>{closeWonderMenu();window.Partwithme?.openMiniGame();});
+$('launchCapsules').addEventListener('click',()=>{closeWonderMenu();window.Partwithme?.openArcade?.();});
+$('launchCreativeStudio').addEventListener('click',()=>{closeWonderMenu();showPage('studio');});
+$('menuCreativeStudio').addEventListener('click',()=>{closeWonderMenu();showPage('studio');});
+$('menuOpenLibrary').addEventListener('click',()=>{closeWonderMenu();openLibraryReader();});
+$('menuOpenCapsules').addEventListener('click',()=>{closeWonderMenu();window.Partwithme?.openArcade?.();});
+$('studioBackToVilla').addEventListener('click',()=>showPage(room?.mode==='copycat' && room?.phase==='playing' ? 'game' : 'home'));
+$('arcadeBackToVilla').addEventListener('click',()=>showPage('home'));
+$('readWhileWaiting').addEventListener('click',openLibraryReader);
+$('closeLibraryReader').addEventListener('click',closeLibraryReader);
+$('bookPrevious').addEventListener('click',()=>turnBookPage(-1));
+$('bookNext').addEventListener('click',()=>turnBookPage(1));
+$('bookBackToShelf').addEventListener('click',showBookShelf);
 $('closeWonderMenu').addEventListener('click',closeWonderMenu);
 $('menuCloseX').addEventListener('click',closeWonderMenu);
 $('menuCreateParty').addEventListener('click',()=>{closeWonderMenu();createRoom();});
 function openWonderMenu(){ const el=$('wonderMenu'); el.classList.add('open'); el.setAttribute('aria-hidden','false'); document.body.classList.add('menu-open'); }
 function closeWonderMenu(){ const el=$('wonderMenu'); if(!el)return; el.classList.remove('open'); el.setAttribute('aria-hidden','true'); document.body.classList.remove('menu-open'); }
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeWonderMenu();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeWonderMenu();closeLibraryReader();}});
 $('heroJoin').addEventListener('click',()=>{ $('joinCode').focus(); $('joinCode').scrollIntoView({behavior:'smooth',block:'center'}); });
 $('joinRoomButton').addEventListener('click',joinRoom);
 $('joinCode').addEventListener('keydown',e=>{if(e.key==='Enter')joinRoom();});
@@ -86,6 +105,7 @@ $('leaveGame').addEventListener('click',leaveCurrentRoom);
 $('returnToParty').addEventListener('click',()=>{if(room)showPage(room.phase==='lobby'?'lobby':'game');});
 $('readyButton').addEventListener('click',()=>socket.emit('player:ready'));
 $('startButton').addEventListener('click',()=>socket.emit('game:start'));
+if(!lobbyClock) lobbyClock=setInterval(updateLobbyCountdownDisplay,250);
 $('copyRoomCode').addEventListener('click',copyRoomCode);
 $('saveProfile').addEventListener('click',saveAvatar);
 $('clearGallery').addEventListener('click',()=>{ if(confirm('Clear all saved gallery items on this device?')){gallery=[];saveGallery();renderGallery();} });
@@ -137,10 +157,11 @@ socket.on('villa:player-emote',data=>window.dispatchEvent(new CustomEvent('pwm:v
 socket.on('room:update',next=>{
   const oldPhase=room?.phase; const oldMode=room?.mode; room=next;
   if(room.phase==='lobby'){
-    if(activePage!=='lobby')showPage('lobby');
-    renderLobby();
+    if(!['lobby','studio','arcade','home','mini'].includes(activePage))showPage('lobby');
+    if(activePage==='lobby')renderLobby();
   } else {
-    if(activePage!=='game')showPage('game');
+    const editingCopycatInStudio=activePage==='studio' && room.mode==='copycat' && room.phase==='playing' && oldPhase==='playing' && oldMode==='copycat';
+    if(activePage!=='game' && !editingCopycatInStudio)showPage('game');
     if(oldPhase===room.phase && oldMode===room.mode && room.mode==='copycat' && room.phase==='playing'){
       updateDrawingProgress();
     } else if(oldPhase===room.phase && oldMode===room.mode && room.mode==='chapters' && room.phase==='playing'){
@@ -183,9 +204,68 @@ function renderLobby(){
   const self=room.players.find(p=>p.id===me?.playerId);
   $('readyButton').textContent=self?.ready?'Cancel ready':'I’m ready ✓';
   $('startButton').classList.toggle('hidden',room.hostId!==me?.playerId);
+  $('startButton').textContent=room.countdownEndsAt?'Cancel countdown':'Start countdown ↗';
   $('lobbyHint').textContent=`${room.players.filter(p=>p.ready&&p.connected).length} of ${room.players.filter(p=>p.connected).length} players ready · Minimum ${mode.min} players`;
+  updateLobbyCountdownDisplay();
   renderChatDock();
 }
+
+
+function updateLobbyCountdownDisplay(){
+  const el=$('lobbyCountdown'); if(!el)return;
+  if(!room?.countdownEndsAt || room.phase!=='lobby'){el.textContent='';el.classList.remove('active');return;}
+  const left=Math.max(0,Math.ceil((room.countdownEndsAt-Date.now())/1000));
+  el.textContent=`✨ Game begins in ${left}… You can keep reading while you wait!`;
+  el.classList.add('active');
+}
+function playGameDoorTransition(){
+  const el=$('gameDoorTransition'); if(!el)return;
+  el.classList.remove('open'); void el.offsetWidth; el.classList.add('open');
+  clearTimeout(playGameDoorTransition.timer);
+  playGameDoorTransition.timer=setTimeout(()=>el.classList.remove('open'),1500);
+}
+const LIBRARY_BOOKS=[
+ {title:'The Moonlight Post Office',emoji:'🌙',author:'A story from the Villa shelves',pages:[
+  ['The Last Letter','At the end of a sleepy little street stood a post office that only opened after sunset. Its roof was blue, its windows were round, and a tiny golden bell rang whenever the moon came out. Nobody knew who ran it. Every evening, a new letter appeared on the counter, addressed to someone who had forgotten how to hope.'],
+  ['A Letter With No Address','One evening, a girl named Mira found a silver envelope with no address at all. Inside was a note: “For the person who is awake and wondering whether tomorrow will be different.” Mira looked around. The room was empty, except for a sleepy moth perched on the stamp drawer.'],
+  ['The Moonkeeper','A gentle old person stepped from behind the sorting shelves. “The moon keeps many things,” they said, “but it cannot deliver a letter unless someone chooses to carry it.” Mira held the envelope carefully. The paper felt warm, like a mug of cocoa.'],
+  ['The Journey','Mira walked through the quiet town. She passed dark shop windows, a fountain full of stars, and a bakery where the dough was rising for morning. At the hilltop, she found a small house with one light still on. She knocked softly.'],
+  ['Delivered','A young astronomer opened the door. They had been awake, wondering whether their unfinished map of the stars mattered. Mira handed over the letter. The astronomer read it, then smiled. Together they added one final constellation to the map: a tiny post office beneath a bright moon.'],
+  ['The Reply','The next night, a reply waited on the counter. It was addressed to Mira. “Thank you for delivering a little courage,” it said. From then on, Mira helped at the moonlight post office. Some letters travelled far. Others only crossed the street. All of them mattered.']
+ ]},
+ {title:'The Clockmaker’s Garden',emoji:'🕰️',author:'A story about taking your time',pages:[
+  ['A Garden of Gears','Behind the oldest clock shop was a garden where metal flowers opened at dawn. Tiny gears turned inside their petals, and silver bees hummed instead of buzzing. The clockmaker, Oren, tended every flower with a little brush and never hurried.'],
+  ['The Fastest Clock','A visitor arrived carrying a clock that ticked so quickly its hands looked like a spinning wheel. “Can you make every minute last longer?” the visitor asked. Oren listened, then placed the clock on a mossy stone in the garden.'],
+  ['The Quiet Minute','“Watch,” said Oren. A metal flower slowly opened. A bee landed on it. A drop of rain slid down a leaf. The clock still ticked quickly, but the garden did not rush. There was room for every small thing.'],
+  ['A Different Repair','Oren did not change the clock’s gears. Instead, he gave the visitor a little notebook. “Write down one thing you noticed each day,” he said. “A minute can feel much bigger when you are truly there for it.”'],
+  ['A New Habit','The visitor returned a week later. The clock still ticked at its usual speed, but the notebook was full: a warm window, a funny cloud, a friend’s laugh, the smell of fresh bread. The visitor looked less worried.'],
+  ['The Garden Keeps Growing','Oren planted a new metal flower for every notebook entry. Soon the garden was full of bright, careful details. The visitor came back often, not to fix time, but to notice it.']
+ ]},
+ {title:'The Fox Who Collected Rain',emoji:'🦊',author:'A tiny adventure',pages:[
+  ['A Very Rainy Day','Pip the fox loved rainy days. While the other animals hurried under trees, Pip placed little glass jars along the path and collected raindrops. Each jar sounded different when tapped: plink, plonk, tinkle, or pop.'],
+  ['The Missing Sound','One morning, the rain stopped making music. The jars were silent, even when the clouds were dark. Pip carried them to the hill and asked the wind what had happened. The wind only rustled the grass.'],
+  ['The Cloud Above the Pines','At the top of the hill, Pip found a small cloud caught in the branches of a pine tree. It was trying to rain, but its raindrops had become tangled in the needles. Pip carefully helped it float free.'],
+  ['A Thank-You Shower','The cloud drifted over the forest and gave every tree a gentle shower. Pip opened all the jars. Each caught a different note, and soon the hill sounded like a little orchestra.'],
+  ['The Forest Concert','That evening, the animals gathered. Pip arranged the jars by sound, and everyone played a part: tap the tiny jar, shake the tall one, and let the widest jar ring last. The forest listened.'],
+  ['A Shelf of Weather','Pip kept the jars on a shelf, labelled with the day and the kind of rain. Some were stormy, some soft, and one sounded like a giggle. Whenever the forest needed a happy tune, Pip opened the window.']
+ ]},
+ {title:'The Library at the End of the Map',emoji:'🗺️',author:'A mystery with a gentle ending',pages:[
+  ['The Blank Corner','A map in the village library had one blank corner. No road, river, or mountain was drawn there. The librarian said it was not missing. “It is waiting,” she explained, “for someone curious enough to visit.”'],
+  ['The Paper Boat','Ari folded the map into a paper boat and set it in the stream. The boat travelled past the bridge, around the willow tree, and into a tunnel beneath the hill. Ari followed a footpath beside the water.'],
+  ['The Hidden Door','At the tunnel’s end stood a wooden door with a brass handle shaped like a question mark. It opened into a library filled with books that had no titles. Each book glowed softly when someone held it.'],
+  ['Books That Listen','Ari opened one book and found a story about a person who loved building things. Another held a tale about a gardener who talked to birds. The books did not predict the future. They helped readers imagine what they might make.'],
+  ['The Librarian’s Secret','The village librarian was waiting inside. “Every blank place on a map can become a new adventure,” she said. “But the adventure belongs to the person who draws the next line.” She gave Ari a pencil made of starlight.'],
+  ['A New Corner','Ari returned home and drew the hidden library on the map. Then, beside it, Ari drew a garden, a theatre, and a small house for lost stories. The blank corner was no longer empty. It was full of possibilities.']
+ ]}
+];
+function openLibraryReader(){
+ const el=$('libraryReader'); if(!el)return; el.classList.add('open');el.setAttribute('aria-hidden','false');showBookShelf();
+}
+function closeLibraryReader(){const el=$('libraryReader');if(!el)return;el.classList.remove('open');el.setAttribute('aria-hidden','true');}
+function showBookShelf(){readerBook=null;$('libraryBookShelf').classList.remove('hidden');$('libraryOpenBook').classList.add('hidden');$('libraryReaderTitle').textContent='Choose a book';$('libraryBookShelf').innerHTML=LIBRARY_BOOKS.map((book,i)=>`<button class="library-book-card" data-book-index="${i}"><span>${book.emoji}</span><strong>${esc(book.title)}</strong><small>${esc(book.author)}</small><em>Open book →</em></button>`).join('');$('libraryBookShelf').querySelectorAll('[data-book-index]').forEach(btn=>btn.addEventListener('click',()=>openBook(Number(btn.dataset.bookIndex))));}
+function openBook(index){readerBook=LIBRARY_BOOKS[index];readerPage=0;if(!readerBook)return;$('libraryBookShelf').classList.add('hidden');$('libraryOpenBook').classList.remove('hidden');$('libraryReaderTitle').textContent=readerBook.title;renderBookPage();}
+function renderBookPage(){if(!readerBook)return;const page=readerBook.pages[readerPage];$('bookPageNumber').textContent=`PAGE ${readerPage+1} / ${readerBook.pages.length}`;$('bookPageHeading').textContent=page[0];$('bookPageText').textContent=page[1];$('bookPrevious').disabled=readerPage===0;$('bookNext').textContent=readerPage===readerBook.pages.length-1?'Back to bookshelf':'Next page →';}
+function turnBookPage(dir){if(!readerBook)return;if(dir>0 && readerPage===readerBook.pages.length-1){showBookShelf();return;}readerPage=Math.max(0,Math.min(readerBook.pages.length-1,readerPage+dir));renderBookPage();}
 
 // Game rendering
 function renderGame(){
@@ -272,7 +352,9 @@ function renderCopycat(){
     const submitted=room.players.find(p=>p.id===me?.playerId)?.submitted;
     content.innerHTML=`${gameIntro('🎨','Draw your assigned avatar','Everyone has a secret drawing target. One target has been given to two people. Find the player who copied!')}
       <div class="drawing-assignment"><div class="target-avatar" style="--player-color:${esc(secretData?.targetColor||profile.color)}">${esc(secretData?.targetAvatar||'❔')}</div><div><span class="kicker">YOUR SECRET REFERENCE</span><strong>${esc(secretData?.targetName||'Waiting for assignment…')}</strong><p>${esc(secretData?.instruction||'Draw the avatar you were assigned.')}</p></div><span class="secret-stamp">PRIVATE</span></div>
-      <div class="panel drawing-panel"><div class="drawing-toolbar"><div class="tool-colors"><button class="draw-color active" data-color="#25243a" style="--swatch:#25243a" aria-label="Dark ink"></button><button class="draw-color" data-color="#e85e7b" style="--swatch:#e85e7b" aria-label="Pink"></button><button class="draw-color" data-color="#4c9c91" style="--swatch:#4c9c91" aria-label="Teal"></button><button class="draw-color" data-color="#658ddd" style="--swatch:#658ddd" aria-label="Blue"></button><button class="draw-color" data-color="#e5a13f" style="--swatch:#e5a13f" aria-label="Yellow"></button><button class="draw-color" data-color="#8f6acb" style="--swatch:#8f6acb" aria-label="Purple"></button></div><div class="tool-actions"><button id="eraserTool" class="tool-button">Eraser</button><button id="undoDraw" class="tool-button">↶ Undo</button><button id="clearDraw" class="tool-button">Clear</button></div></div><div class="canvas-wrap"><canvas id="drawingCanvas" width="800" height="470" aria-label="Drawing canvas"></canvas></div><div class="drawing-footer"><label>BRUSH <input id="brushSize" type="range" min="2" max="24" value="6"></label><span id="drawingStatus" class="hint-text">${submitted?'Your drawing is submitted.':`${Object.keys(room.drawings||{}).length} / ${room.players.length} drawings submitted`}</span><button class="button button-primary" id="submitDrawing" ${submitted?'disabled':''}>Submit drawing ↗</button></div></div>`;
+      <div class="panel drawing-panel"><div class="drawing-toolbar"><div class="tool-colors"><button class="draw-color active" data-color="#25243a" style="--swatch:#25243a" aria-label="Dark ink"></button><button class="draw-color" data-color="#e85e7b" style="--swatch:#e85e7b" aria-label="Pink"></button><button class="draw-color" data-color="#4c9c91" style="--swatch:#4c9c91" aria-label="Teal"></button><button class="draw-color" data-color="#658ddd" style="--swatch:#658ddd" aria-label="Blue"></button><button class="draw-color" data-color="#e5a13f" style="--swatch:#e5a13f" aria-label="Yellow"></button><button class="draw-color" data-color="#8f6acb" style="--swatch:#8f6acb" aria-label="Purple"></button></div><div class="tool-actions"><button id="eraserTool" class="tool-button">Eraser</button><button id="undoDraw" class="tool-button">↶ Undo</button><button id="clearDraw" class="tool-button">Clear</button><button id="openProStudioForCopycat" class="tool-button">Open ProStudio ↗</button></div></div><div class="canvas-wrap"><canvas id="drawingCanvas" width="800" height="470" aria-label="Drawing canvas"></canvas></div><div class="drawing-footer"><label>BRUSH <input id="brushSize" type="range" min="2" max="24" value="6"></label><span id="drawingStatus" class="hint-text">${submitted?'Your drawing is submitted.':`${Object.keys(room.drawings||{}).length} / ${room.players.length} drawings submitted`}</span><button class="button button-primary" id="submitDrawing" ${submitted?'disabled':''}>Submit drawing ↗</button></div></div>`;
+    const openStudioButton=$('openProStudioForCopycat');
+    if(openStudioButton)openStudioButton.addEventListener('click',()=>{showPage('studio');showToast('Draw in ProStudio, then choose “Send to Copycat” in its top bar.');});
     if(!submitted)setupDrawingCanvas();
   } else if(room.phase==='voting'){
     const submitted=room.players.find(p=>p.id===me?.playerId)?.submitted;
@@ -297,6 +379,7 @@ function setupDrawingCanvas(){
   const ctx=canvas.getContext('2d');ctx.fillStyle='#fffdf9';ctx.fillRect(0,0,canvas.width,canvas.height);
   let drawing=false;let color='#25243a';let erasing=false;let size=6;let snapshots=[ctx.getImageData(0,0,canvas.width,canvas.height)];
   function point(e){const rect=canvas.getBoundingClientRect();return {x:(e.clientX-rect.left)*canvas.width/rect.width,y:(e.clientY-rect.top)*canvas.height/rect.height};}
+  drawState={importImage(dataUrl){return new Promise(resolve=>{const img=new Image();img.onload=()=>{ctx.fillStyle='#fffdf9';ctx.fillRect(0,0,canvas.width,canvas.height);const scale=Math.min(canvas.width/img.width,canvas.height/img.height);const w=img.width*scale,h=img.height*scale;ctx.drawImage(img,(canvas.width-w)/2,(canvas.height-h)/2,w,h);snapshots=[ctx.getImageData(0,0,canvas.width,canvas.height)];const st=$('drawingStatus');if(st)st.textContent='ProStudio artwork imported. You can submit it now.';resolve(true);};img.onerror=()=>{showToast('That ProStudio image could not be imported.');resolve(false);};img.src=dataUrl;});}};
   canvas.addEventListener('pointerdown',e=>{drawing=true;canvas.setPointerCapture(e.pointerId);const p=point(e);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=erasing?'#fffdf9':color;ctx.lineWidth=erasing?Math.max(22,size*3):size;ctx.lineTo(p.x+0.1,p.y+0.1);ctx.stroke();});
   canvas.addEventListener('pointermove',e=>{if(!drawing)return;const p=point(e);ctx.lineTo(p.x,p.y);ctx.stroke();});
   const stop=()=>{if(!drawing)return;drawing=false;ctx.closePath();snapshots.push(ctx.getImageData(0,0,canvas.width,canvas.height));if(snapshots.length>35)snapshots.shift();};
@@ -381,6 +464,19 @@ function renderGallery(){
   grid.innerHTML=gallery.map(item=>`<article class="panel gallery-item">${item.image?`<img class="gallery-image" src="${item.image}" alt="Saved drawing">`:'<div class="gallery-text-art">✦</div>'}<div><span class="kicker">${new Date(item.created).toLocaleDateString()}</span><h3>${esc(item.title)}</h3><p>${esc(item.text).slice(0,180)}${item.text.length>180?'…':''}</p></div></article>`).join('');
 }
 
+
+window.addEventListener('message',async event=>{
+  if(event.origin!==window.location.origin || event.source!==$('proStudioFrame')?.contentWindow)return;
+  const data=event.data;
+  if(!data || data.type!=='partwithme:prostudio-export' || typeof data.image!=='string' || !data.image.startsWith('data:image/png;base64,'))return;
+  if(data.image.length>5_000_000){showToast('That image is too large to send to the game. Export a smaller canvas from ProStudio.');return;}
+  if(!room || room.mode!=='copycat' || room.phase!=='playing' || !drawState){showToast('Open ProStudio from an active Copycat Sketch drawing round to send artwork into the game.');return;}
+  const imported=await drawState.importImage(data.image);
+  if(!imported)return;
+  showPage('game');
+  showToast('Your ProStudio drawing is back in Copycat Sketch!');
+});
+
 // Small setup notes and helpers
 updateProfileBits();
 renderAvatarEditor();
@@ -394,6 +490,9 @@ window.Partwithme = {
   showToast,
   openMenu: openWonderMenu,
   openMiniGame(){ showPage('mini'); window.dispatchEvent(new Event('pwm:minigame-start-screen')); },
+  openArcade(){ showPage('arcade'); },
+  openLibrary(){ openLibraryReader(); },
+  openStudio(){ showPage('studio'); },
   getProfile(){ return { ...profile }; }
 };
 window.pwmSocket = socket;
