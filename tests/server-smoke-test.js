@@ -72,7 +72,7 @@ if(culpritIndex<0||secrets.some(secret=>!secret?.mysteryChoices?.keepsakes?.leng
 ['entryHall','clockTower','oldLibrary','conservatory','archive'].forEach((place,index)=>{let ack;mystery.players[index%3].client('mystery:investigate',place,r=>ack=r);if(!ack?.ok)throw new Error('Search failed '+place);});
 update=mystery.players[0].latest('room:update');
 if(update?.mysteryStage!=='discussion'||!update?.mysteryDeduction?.keepsake||!update?.mysteryDeduction?.lockedAlibi)throw new Error('Mystery discussion did not expose its two key deductions');
-mystery.players.forEach((player,index)=>{const secret=secrets[index];let ack;player.client('mystery:statement',{keepsake:secret.keepsake,alibi:secret.alibi},r=>ack=r);if(!ack?.ok)throw new Error('Statement submit failed');});
+mystery.players.forEach((player,index)=>{const secret=secrets[index];let ack;const forged=index===0?{keepsake:'fake keepsake',alibi:'fake location'}:{keepsake:secret.keepsake,alibi:secret.alibi};player.client('mystery:statement',forged,r=>ack=r);if(!ack?.ok)throw new Error('Statement submit failed');const latest=player.latest('room:update');const own=latest?.mysteryStatements?.find(item=>item.playerId===latest.players.find(p=>p.name===`Player ${index+1}`)?.id);if(index===0&&own&&(own.keepsake!==secret.keepsake||own.alibi!==secret.alibi))throw new Error('Official mystery statement accepted forged details');});
 update=mystery.players[0].latest('room:update');
 if(update?.mysteryStatements?.length!==3)throw new Error('Public statements not broadcast');
 mystery.players.forEach(player=>player.client('mystery:ready'));
@@ -83,5 +83,20 @@ mystery.players.forEach((player,index)=>{let ack;const target=index===culpritInd
 update=mystery.players[0].latest('room:update');
 if(update?.phase!=='results'||!update?.results?.caught||!update.results.explanation.includes(update.results.culpritName))throw new Error('Mystery result/reveal failed');
 
-console.log(JSON.stringify({hostModeSelection:'PASS',automaticCountdown:'PASS',wouldYouRather:'PASS (8 complete rounds)',mysteryStatements:'PASS (3 players)',mysteryDeductionAndReveal:'PASS'}));
+
+// Cooperative first-person Spaceship Escape: shared server-authoritative repairs.
+const ship=createRoomWithPlayers('ship',2,'spaceship');
+readyAndStart(ship.players);
+update=ship.players[0].latest('room:update');
+if(update?.phase!=='playing'||update?.mode!=='spaceship'||!update?.spaceship||update.spaceship.stations.length!==3)throw new Error('Spaceship Escape did not start with three systems');
+let badAnswer;
+ship.players[0].client('spaceship:solve',{station:'power',answer:'GOLD-BLUE-MINT-BLUE'},r=>badAnswer=r);
+if(badAnswer?.ok)throw new Error('Spaceship accepted an incorrect system solution');
+const solutions=[['power','BLUE-GOLD-BLUE-MINT'],['navigation','MOON-EARTH-MARS'],['comms','STAR']];
+solutions.forEach(([station,answer],index)=>{let ack;ship.players[index%2].client('spaceship:solve',{station,answer},r=>ack=r);if(!ack?.ok)throw new Error('Spaceship system failed: '+station);});
+update=ship.players[0].latest('room:update');
+if(update?.phase!=='results'||update?.results?.kind!=='spaceship'||!update.results.escaped||update.results.solvedCount!==3)throw new Error('Spaceship Escape did not complete with all systems restored');
+let duplicateAck;ship.players[0].client('spaceship:solve',{station:'power',answer:'BLUE-GOLD-BLUE-MINT'},r=>duplicateAck=r);if(duplicateAck?.ok)throw new Error('A repaired system could be solved twice');
+
+console.log(JSON.stringify({hostModeSelection:'PASS',automaticCountdown:'PASS',wouldYouRather:'PASS (8 complete rounds)',mysteryStatements:'PASS (3 players)',mysteryDeductionAndReveal:'PASS',spaceshipEscape:'PASS (2 players, 3 shared systems, incorrect answer rejected)'}));
 global.setTimeout=realSetTimeout;global.clearTimeout=realClearTimeout;

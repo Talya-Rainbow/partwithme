@@ -9,7 +9,7 @@ const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 1_200_000 });
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules/three/build')));
-app.get('/health', (_, res) => res.json({ ok: true, game: 'Partwithme.exe', version: '7.0-lobby-mystery-would-you' }));
+app.get('/health', (_, res) => res.json({ ok: true, game: 'Partwithme.exe', version: '8.0-spaceship-escape' }));
 
 const rooms = new Map();
 const villaVisitors = new Map();
@@ -23,7 +23,8 @@ const MODE_INFO = {
   chapters: { name: 'The Missing Chapters', emoji: '📚', min: 3 },
   copycat: { name: 'Copycat Sketch', emoji: '🎨', min: 3 },
   quiz: { name: 'Quiz Party', emoji: '🧠', min: 2 },
-  wouldyou: { name: 'Would You Rather', emoji: '🤔', min: 2 }
+  wouldyou: { name: 'Would You Rather', emoji: '🤔', min: 2 },
+  spaceship: { name: 'Spaceship Escape', emoji: '🚀', min: 2 }
 };
 
 const MYSTERY_PLACES = [
@@ -158,6 +159,7 @@ function publicRoom(room) {
     phaseInfo: room.phase === 'playing' && room.mode === 'mystery'
       ? { stage: room.mysteryStage, cluesFound: mysteryEvidence.length, cluesTotal: MYSTERY_PLACES.length, discussionReady: Object.keys(room.discussionReady).length }
       : null,
+    spaceship: room.mode === 'spaceship' ? { solved: room.spaceship?.solved || {}, stations: ['power','navigation','comms'], players: connectedPlayers(room).map(p => ({ id:p.id, name:p.name, avatar:p.avatar })) } : null,
     results: result ? room.results : null
   };
 }
@@ -227,7 +229,7 @@ function newRoom(data, socket) {
     groupMessages: [], privateMessages: new Map(), muted: new Set(), reports: [],
     secrets: {}, submissions: {}, drawings: {}, votes: {}, discussionReady: {}, results: null,
     deadline: null, timer: null, countdownEndsAt: null, countdownTimer: null, caseData: null,
-    mysteryStage: null, mysteryFound: {}, mysterySearches: {}, mysterySketches: {}, mysteryStatements: {}, quiz: null, wouldYou: null
+    mysteryStage: null, mysteryFound: {}, mysterySearches: {}, mysterySketches: {}, mysteryStatements: {}, quiz: null, wouldYou: null, spaceship: null
   };
   rooms.set(code, room);
   socket.join(code); socket.data.room = code; socket.data.playerId = id;
@@ -253,16 +255,40 @@ function startGame(room) {
   const minimum = MODE_INFO[room.mode].min;
   if (people.length < minimum) return;
   room.phase = 'playing'; room.results = null; room.submissions = {}; room.drawings = {}; room.votes = {}; room.discussionReady = {}; room.secrets = {};
-  room.mysteryStage = null; room.mysteryFound = {}; room.mysterySearches = {}; room.mysterySketches = {}; room.mysteryStatements = {}; room.quiz = null; room.wouldYou = null;
+  room.mysteryStage = null; room.mysteryFound = {}; room.mysterySearches = {}; room.mysterySketches = {}; room.mysteryStatements = {}; room.quiz = null; room.wouldYou = null; room.spaceship = null;
   for (const player of people) { player.ready = false; }
 
   if (room.mode === 'mystery') startMystery(room, people);
   else if (room.mode === 'chapters') startChapters(room, people);
   else if (room.mode === 'quiz') startQuiz(room, people);
   else if (room.mode === 'wouldyou') startWouldYou(room, people);
+  else if (room.mode === 'spaceship') startSpaceship(room, people);
   else startCopycat(room, people);
   emitRoom(room);
 }
+
+function startSpaceship(room, people) {
+  room.spaceship = { solved: {}, startedAt: Date.now() };
+  room.results = null;
+  schedule(room, 8 * 60 * 1000, () => finishSpaceship(room, false));
+}
+function finishSpaceship(room, escaped) {
+  if (room.phase !== 'playing' || room.mode !== 'spaceship') return;
+  clearRoomTimer(room);
+  room.phase = 'results';
+  const solvedCount = Object.keys(room.spaceship?.solved || {}).length;
+  room.results = {
+    kind: 'spaceship',
+    escaped,
+    headline: escaped ? 'THE CREW MADE IT HOME!' : 'THE SHIP IS STILL DRIFTING…',
+    detail: escaped
+      ? 'Your crew restored the power, plotted a safe route and sent the rescue signal. Great teamwork!'
+      : `Your crew restored ${solvedCount} of 3 ship systems before time ran out. Try another flight together.`,
+    solvedCount
+  };
+  emitRoom(room);
+}
+
 function startMystery(room, people) {
   const culprit = pick(people);
   const detective = pick(people.filter(p => p.id !== culprit.id));
@@ -319,8 +345,8 @@ function startMystery(room, people) {
     let specialInfo = '';
     if (p.id === culprit.id) {
       role = 'THE CULPRIT';
-      instruction = 'You took the missing object. Your keepsake was left behind, and your alibi is the location that was locked. You may give the group a false public statement to protect your secret, but the evidence can expose a mismatch.';
-      specialInfo = 'Your objective: avoid being identified. Listen to what the others reveal and choose a believable story.';
+      instruction = 'You took the missing object. Your official case-board statement will show your assigned keepsake and alibi, so the evidence can identify you. Try to persuade the group during discussion, but you cannot edit the official record.';
+      specialInfo = 'Your objective: avoid being identified through discussion and voting. The official clues are fixed for every player.';
     } else if (p.id === detective.id) {
       role = 'Detective';
       instruction = 'You have an extra job: keep track of contradictions. Ask players about their keepsakes and alibis, then compare their public statements with the evidence board.';
@@ -676,6 +702,25 @@ io.on('connection', socket => {
     if (people.some(p => !p.ready)) return socket.emit('game:error', 'Everyone needs to press Ready first.');
     beginCountdown(room);
   });
+
+  socket.on('spaceship:solve', (data, callback) => {
+    const room = rooms.get(socket.data.room);
+    const player = activePlayer(room, socket.data.playerId);
+    if (!room || room.mode !== 'spaceship' || room.phase !== 'playing' || !player || !room.spaceship) {
+      return callback?.({ ok: false, error: 'This ship system is not available right now.' });
+    }
+    const station = String(data?.station || '');
+    const answer = String(data?.answer || '').trim().toUpperCase();
+    const expected = { power: 'BLUE-GOLD-BLUE-MINT', navigation: 'MOON-EARTH-MARS', comms: 'STAR' };
+    if (!Object.prototype.hasOwnProperty.call(expected, station)) return callback?.({ ok: false, error: 'Unknown ship system.' });
+    if (room.spaceship.solved[station]) return callback?.({ ok: false, error: 'Your crew has already repaired this system.' });
+    if (answer !== expected[station]) return callback?.({ ok: false, error: 'That solution did not work. Recheck the clue and try again.' });
+    room.spaceship.solved[station] = { playerId: player.id, playerName: player.name, at: Date.now() };
+    callback?.({ ok: true });
+    if (Object.keys(room.spaceship.solved).length === 3) finishSpaceship(room, true);
+    else emitRoom(room);
+  });
+
   socket.on('quiz:answer', (optionIndex, callback) => {
     const room = rooms.get(socket.data.room);
     const id = socket.data.playerId;
@@ -735,12 +780,10 @@ io.on('connection', socket => {
     if (!room || room.mode !== 'mystery' || room.phase !== 'playing' || room.mysteryStage !== 'discussion' || !player) {
       return callback?.({ ok: false, error: 'Public statements are only open during the discussion.' });
     }
-    const keepsake = String(data?.keepsake || '');
-    const alibi = String(data?.alibi || '');
-    if (!MYSTERY_TOKENS.includes(keepsake) || !MYSTERY_ALIBIS.includes(alibi)) {
-      return callback?.({ ok: false, error: 'Choose a keepsake and an alibi from the list.' });
-    }
-    room.mysteryStatements[id] = { keepsake, alibi, updatedAt: Date.now() };
+    const assigned = room.secrets[id];
+    if (!assigned?.keepsake || !assigned?.alibi) return callback?.({ ok: false, error: 'Your assigned case details could not be found.' });
+    // The official board is factual and server-controlled. Players can bluff in chat, but cannot rewrite evidence.
+    room.mysteryStatements[id] = { keepsake: assigned.keepsake, alibi: assigned.alibi, updatedAt: Date.now() };
     callback?.({ ok: true });
     emitRoom(room);
   });
@@ -856,4 +899,4 @@ io.on('connection', socket => {
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log(`Partwithme.exe v7 running on http://localhost:${PORT}`));
+server.listen(PORT, () => console.log(`Partwithme.exe v8 running on http://localhost:${PORT}`));

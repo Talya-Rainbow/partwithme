@@ -9,7 +9,8 @@ const MODES = {
   chapters: { name:'The Missing Chapters', emoji:'📚', description:'Each player leaves one assigned chapter blank and writes the other two.', min:3 },
   copycat: { name:'Copycat Sketch', emoji:'🎨', description:'Draw another player’s avatar. Someone has the same target twice. Find the copycat.', min:3 },
   quiz: { name:'Quiz Party', emoji:'🧠', description:'Race your friends through quick multiple-choice trivia rounds. Faster correct answers earn more points.', min:2 },
-  wouldyou: { name:'Would You Rather', emoji:'🤔', description:'Pick between two unusual choices, then see how the whole group voted.', min:2 }
+  wouldyou: { name:'Would You Rather', emoji:'🤔', description:'Pick between two unusual choices, then see how the whole group voted.', min:2 },
+  spaceship: { name:'Spaceship Escape', emoji:'🚀', description:'Explore a first-person spaceship together. Repair three systems and get the crew home.', min:2 }
 };
 let profile = loadProfile();
 let me = null;
@@ -30,6 +31,7 @@ let readerPage = 0;
 let mysterySketchDraft = null;
 let mysterySketchApi = null;
 let villaGuideTipIndex = 0;
+let gameTransitionPending = false;
 const VILLA_GUIDE_TIPS = ['WASD or the arrow keys move your avatar. Hold Shift to run.','Walk up to an object until the E prompt appears, then press E.','The library has four short stories. You can read while a party countdown is running.','The Lucky Capsule Machine gives you a random quick mini-game.','Choose a party mode in the fairy menu, then share the room code with your friends.','The drawing desk opens ProStudio. In a drawing game, artwork can be sent back into the round.'];
 
 function loadProfile(){
@@ -45,7 +47,8 @@ function showPage(page){
   if (!pages.includes(page)) return;
   const previousPage=activePage;
   activePage=page;
-  if(page==='game'){ closeLibraryReader(); if(previousPage==='lobby') playGameDoorTransition(); }
+  if(page==='game'){ closeLibraryReader(); if(previousPage!=='game') playGameDoorTransition(); }
+  if(page!=='game') window.dispatchEvent(new Event('pwm:spaceship-unmount'));
   pages.forEach(p=>$(`page-${p}`).classList.toggle('active',p===page));
   document.querySelectorAll('[data-page]').forEach(el=>el.classList.toggle('active',el.dataset.page===page));
   $('returnToParty').classList.toggle('hidden',!room || page==='lobby' || page==='game');
@@ -108,7 +111,7 @@ $('joinCode').addEventListener('keydown',e=>{if(e.key==='Enter')joinRoom();});
 $('friendCreateRoom').addEventListener('click',()=>{selectedModeSetup('mystery');createRoom();});
 $('leaveLobby').addEventListener('click',leaveCurrentRoom);
 $('leaveGame').addEventListener('click',leaveCurrentRoom);
-$('returnToParty').addEventListener('click',()=>{if(room)showPage(room.phase==='lobby'?'lobby':'game');});
+$('returnToParty').addEventListener('click',()=>{if(room){const target=room.phase==='lobby'?'lobby':'game';showPage(target);if(target==='game'&&room.mode==='spaceship'&&room.phase==='playing')renderGame();}});
 $('readyButton').addEventListener('click',()=>socket.emit('player:ready'));
 $('startButton').addEventListener('click',()=>socket.emit('game:start'));
 $('lobbyModeSelect').addEventListener('change',async e=>{const res=await emitAck('room:set-mode',e.target.value);if(!res?.ok){showToast(res?.error||'Could not change the game mode.');renderLobby();}else showToast('Game mode changed. Everyone needs to ready up again.');});
@@ -138,7 +141,7 @@ async function copyRoomCode(){
   catch{showToast(`Room code: ${room.code}`);}
 }
 function leaveCurrentRoom(){
-  socket.emit('room:leave'); clearSeat(); me=null; room=null; secretData=null; clearInterval(countdown); hideChatDock(); showPage('home'); showToast('You left the room.');
+  socket.emit('room:leave'); gameTransitionPending=false; clearSeat(); me=null; room=null; secretData=null; clearInterval(countdown); hideChatDock(); showPage('home'); showToast('You left the room.');
 }
 
 socket.on('connect',async()=>{
@@ -170,7 +173,12 @@ socket.on('room:update',next=>{
     if(activePage==='lobby')renderLobby();
   } else {
     const editingGameInStudio=activePage==='studio' && ['copycat','mystery'].includes(room.mode) && room.phase==='playing' && oldPhase==='playing' && oldMode===room.mode;
-    if(activePage!=='game' && !editingGameInStudio)showPage('game');
+    if(activePage!=='game' && !editingGameInStudio && !gameTransitionPending){
+      if(activePage==='home' && window.Partwithme?.beginVillaDoorSequence){
+        gameTransitionPending=true;
+        window.Partwithme.beginVillaDoorSequence(()=>{gameTransitionPending=false;showPage('game');});
+      } else showPage('game');
+    }
     if(oldPhase===room.phase && oldMode===room.mode && room.mode==='copycat' && room.phase==='playing'){
       updateDrawingProgress();
     } else if(oldPhase===room.phase && oldMode===room.mode && room.mode==='chapters' && room.phase==='playing'){
@@ -178,6 +186,8 @@ socket.on('room:update',next=>{
     } else if(oldPhase===room.phase && oldMode===room.mode && room.mode==='mystery' && room.phase==='playing' && oldMysteryStage===room.mysteryStage){
       const draft=$('mysterySketchCanvas'); if(draft) mysterySketchDraft=draft.toDataURL('image/png');
       if(activePage==='game')renderMystery();
+    } else if(oldPhase===room.phase && oldMode===room.mode && room.mode==='spaceship' && room.phase==='playing'){
+      updateSpaceshipProgress();
     } else renderGame();
   }
   if(room.groupMessages)chatCache.group=room.groupMessages.slice();
@@ -232,6 +242,7 @@ function updateLobbyCountdownDisplay(){
   el.classList.add('active');
 }
 function playGameDoorTransition(){
+  window.dispatchEvent(new Event('pwm:villa:door-transition'));
   const el=$('gameDoorTransition'); if(!el)return;
   el.classList.remove('open'); void el.offsetWidth; el.classList.add('open');
   clearTimeout(playGameDoorTransition.timer);
@@ -294,6 +305,7 @@ function renderGame(){
   else if(room.mode==='chapters')renderChapters();
   else if(room.mode==='quiz')renderQuiz();
   else if(room.mode==='wouldyou')renderWouldYou();
+  else if(room.mode==='spaceship')renderSpaceship();
   else renderCopycat();
   bindReplay();
   lastRenderedPhase=room.phase;
@@ -328,17 +340,17 @@ function renderMystery(){
       content.innerHTML=`${gameIntro('🔍',room.mysteryTitle||'The Mystery Case',room.mysteryStory||'Search the manor to uncover what happened.')}<div class="mystery-progress-row"><div><b>${evidence.length} / ${places.length} clues found</b><small>Search turns used: ${mySearches} / 2</small></div><span class="mystery-progress-track"><i style="width:${Math.round(evidence.length/Math.max(1,places.length)*100)}%"></i></span></div><div class="mystery-secret-panel">${identityCard}</div><div class="mystery-columns"><section class="panel mystery-search-panel"><div class="panel-section-heading"><div><span class="kicker">EXPLORE THE MANOR</span><h3>Choose a place to investigate</h3></div><span class="search-count">${mySearches}/2 SEARCHES</span></div><div class="mystery-location-list">${placesMarkup}</div><p class="mystery-small-note">Each player gets two searches. Split up and bring your discoveries back to the group.</p></section><section class="panel mystery-evidence-panel"><div class="panel-section-heading"><div><span class="kicker">SHARED CASE FILE</span><h3>Evidence board</h3></div><span class="evidence-count">${evidence.length} CLUES</span></div><div class="mystery-evidence-list">${evidenceMarkup}</div></section></div>${sketchCard}`;
       content.querySelectorAll('[data-investigate]').forEach(btn=>btn.addEventListener('click',async()=>{btn.disabled=true;btn.textContent='Searching…';const res=await emitAck('mystery:investigate',btn.dataset.investigate);if(!res?.ok){showToast(res?.error||'Could not search this place.');btn.disabled=false;btn.textContent='Search';}}));
     } else {
-      const choices=s.mysteryChoices||{keepsakes:[],alibis:[]};
       const myStatement=(room.mysteryStatements||[]).find(item=>item.playerId===me?.playerId);
       const statementCards=(room.mysteryStatements||[]).map(item=>{
         const deduction=room.mysteryDeduction||{};
         const keepsakeMatch=deduction.keepsake && item.keepsake===deduction.keepsake;
         const alibiMatch=deduction.lockedAlibi && item.alibi===deduction.lockedAlibi;
-        return `<article class="mystery-statement-card"><div><span class="suspect-avatar">${esc(item.avatar)}</span><strong>${esc(item.name)}</strong></div><p>Kept: <b>${esc(item.keepsake)}</b> ${keepsakeMatch?'<em class="statement-flag">matches the keepsake clue</em>':''}</p><p>Alibi: <b>${esc(item.alibi)}</b> ${alibiMatch?'<em class="statement-flag">locked at the time</em>':''}</p></article>`;
+        const both=keepsakeMatch&&alibiMatch;
+        return `<article class="mystery-statement-card ${both?'mystery-suspect-match':''}"><div><span class="suspect-avatar">${esc(item.avatar)}</span><strong>${esc(item.name)}</strong>${both?'<em class="statement-flag statement-double-flag">BOTH CLUES MATCH</em>':''}</div><p>Official keepsake: <b>${esc(item.keepsake)}</b> ${keepsakeMatch?'<em class="statement-flag">matches the scene clue</em>':''}</p><p>Official alibi: <b>${esc(item.alibi)}</b> ${alibiMatch?'<em class="statement-flag">location was locked</em>':''}</p></article>`;
       }).join('');
-      const statementForm=`<form class="mystery-statement-form" id="mysteryStatementForm"><label>Which keepsake are you claiming?<select id="statementKeepsake">${choices.keepsakes.map(value=>`<option value="${esc(value)}" ${value===(myStatement?.keepsake||s.keepsake)?'selected':''}>${esc(value)}</option>`).join('')}</select></label><label>Where were you at ${esc(s.time||'the time')}?<select id="statementAlibi">${choices.alibis.map(value=>`<option value="${esc(value)}" ${value===(myStatement?.alibi||s.alibi)?'selected':''}>${esc(value)}</option>`).join('')}</select></label><button class="button button-primary" type="submit">${myStatement?'Update my statement':'Share my statement'} →</button></form>`;
-      content.innerHTML=`${gameIntro('💬','Put the clues together','Everyone makes a public statement. Compare the keepsake left at the scene and the location that was locked. You have 90 seconds to discuss.')}<div class="mystery-secret-panel">${identityCard}</div><div class="mystery-discussion-grid"><section class="panel mystery-evidence-panel"><div class="panel-section-heading"><div><span class="kicker">SHARED CASE FILE</span><h3>Evidence board</h3></div><span class="evidence-count">${evidence.length} CLUES</span></div><div class="mystery-evidence-list">${evidenceMarkup}</div><div class="mystery-key-clue-note">The two key clues are the keepsake found at the scene and the place locked at ${esc(s.time||'the time')}.</div></section><section class="panel mystery-discussion-panel"><span class="kicker">YOUR PUBLIC STATEMENT</span><h3>Tell the group your story</h3><p class="mystery-small-note">Your private card shows your assigned keepsake and alibi. The culprit may try to give a different story.</p>${statementForm}<div class="mystery-statement-board"><div class="panel-section-heading"><div><span class="kicker">THE WHOLE CREW</span><h3>Statements</h3></div><span class="evidence-count">${(room.mysteryStatements||[]).length}/${room.players.length}</span></div>${statementCards||'<p class="hint-text">Waiting for the first statement…</p>'}</div><div class="mystery-ready-area"><p class="mystery-small-note">When you have compared the statements, mark yourself ready to vote.</p><button class="button button-primary mystery-ready-button" id="readyToVote" ${alreadyReady||!myStatement?'disabled':''}>${alreadyReady?'Ready — waiting…':myStatement?'I’m ready to accuse →':'Share your statement first'}</button><small class="mystery-ready-count">${room.phaseInfo?.discussionReady||0} / ${room.players.length} ready</small></div></section></div>${sketchCard}`;
-      const statementFormEl=$('mysteryStatementForm');if(statementFormEl)statementFormEl.addEventListener('submit',async e=>{e.preventDefault();const res=await emitAck('mystery:statement',{keepsake:$('statementKeepsake').value,alibi:$('statementAlibi').value});if(!res?.ok)showToast(res?.error||'Could not share your statement.');else showToast('Your statement is on the board.');});
+      const statementForm=myStatement?'<div class="mystery-statement-confirmed">✓ Your official keepsake and alibi are on the board.</div>':`<div class="mystery-statement-form"><p>Your official statement uses the keepsake and alibi on your private card. You cannot change the evidence record.</p><button class="button button-primary" id="publishMysteryStatement">Publish my official statement →</button></div>`;
+      content.innerHTML=`${gameIntro('💬','Put the clues together','Everyone makes a public statement. Compare the keepsake left at the scene and the location that was locked. You have 90 seconds to discuss.')}<div class="mystery-secret-panel">${identityCard}</div><div class="mystery-discussion-grid"><section class="panel mystery-evidence-panel"><div class="panel-section-heading"><div><span class="kicker">SHARED CASE FILE</span><h3>Evidence board</h3></div><span class="evidence-count">${evidence.length} CLUES</span></div><div class="mystery-evidence-list">${evidenceMarkup}</div><div class="mystery-key-clue-note"><b>How to solve it:</b> 1. Match the keepsake from the scene. 2. Match the location that was locked at ${esc(s.time||'the time')}. 3. The player whose official statement matches BOTH clues is the culprit.</div></section><section class="panel mystery-discussion-panel"><span class="kicker">YOUR PUBLIC STATEMENT</span><h3>Tell the group your story</h3><p class="mystery-small-note">The official board records everyone's assigned details. Players can still bluff in group chat, but cannot change the case evidence.</p>${statementForm}<div class="mystery-statement-board"><div class="panel-section-heading"><div><span class="kicker">THE WHOLE CREW</span><h3>Statements</h3></div><span class="evidence-count">${(room.mysteryStatements||[]).length}/${room.players.length}</span></div>${statementCards||'<p class="hint-text">Waiting for the first statement…</p>'}</div><div class="mystery-ready-area"><p class="mystery-small-note">When you have compared the statements, mark yourself ready to vote.</p><button class="button button-primary mystery-ready-button" id="readyToVote" ${alreadyReady||!myStatement?'disabled':''}>${alreadyReady?'Ready — waiting…':myStatement?'I’m ready to accuse →':'Share your statement first'}</button><small class="mystery-ready-count">${room.phaseInfo?.discussionReady||0} / ${room.players.length} ready</small></div></section></div>${sketchCard}`;
+      const publishStatement=$('publishMysteryStatement');if(publishStatement)publishStatement.addEventListener('click',async()=>{publishStatement.disabled=true;const res=await emitAck('mystery:statement',{});if(!res?.ok){showToast(res?.error||'Could not publish your statement.');publishStatement.disabled=false;}else showToast('Your official statement is on the board.');});
       if(!alreadyReady)$('readyToVote').addEventListener('click',()=>{socket.emit('mystery:ready');$('readyToVote').disabled=true;$('readyToVote').textContent='Ready! Waiting for everyone…';});
     }
     setupMysterySketchCanvas();
@@ -397,6 +409,30 @@ function renderWouldYou(){
     const result=room.results||{};
     content.innerHTML=`<div class="result-hero result-good"><span class="result-symbol">🤔</span><span class="kicker">EIGHT QUESTIONS LATER</span><h2>${esc(result.headline||'The choices are in!')}</h2><p>See where your friends agreed — and where you were the odd one out.</p></div><section class="panel wouldyou-results-panel"><span class="kicker">GROUP VOTE RECAP</span>${(result.recap||[]).map((q,index)=>`<article class="wouldyou-recap-row"><span>QUESTION ${index+1}</span><strong>${esc(q.question)}</strong><div>${q.options.map((option,i)=>`<p>${i===0?'A':'B'} · ${esc(option)} — <b>${q.counts?.[i]||0} votes</b></p>`).join('')}</div></article>`).join('')}${hostReplayButton()}</section>`;
   }
+}
+
+function updateSpaceshipProgress(){
+  const solved=room?.spaceship?.solved||{};
+  const hud=document.querySelector('.spaceship-hud div:nth-child(2) strong');
+  if(hud)hud.textContent=`${Object.keys(solved).length} / 3`;
+  const stations=[['power','Power core','Restore the ship’s power sequence.'],['navigation','Navigation','Plot a safe route through the star map.'],['comms','Communications','Decode the rescue transmission.']];
+  const grid=document.querySelector('.spaceship-station-grid');
+  if(grid)grid.innerHTML=stations.map(([id,title,desc])=>`<article class="spaceship-station ${solved[id]?'station-solved':''}"><span>${id==='power'?'⚡':id==='navigation'?'🧭':'📡'}</span><div><strong>${title}</strong><small>${solved[id]?`Restored by ${esc(solved[id].playerName||'a crewmate')}`:desc}</small></div><b>${solved[id]?'✓ RESTORED':'OFFLINE'}</b></article>`).join('');
+}
+
+function renderSpaceship(){
+  const content=$('gameContent');
+  if(room.phase==='results'){
+    window.dispatchEvent(new Event('pwm:spaceship-unmount'));
+    const result=room.results||{};
+    content.innerHTML=`<div class="result-hero ${result.escaped?'result-good':'result-neutral'}"><span class="result-symbol">${result.escaped?'🚀':'🪐'}</span><span class="kicker">SPACESHIP ESCAPE · MISSION REPORT</span><h2>${esc(result.headline||'Mission complete')}</h2><p>${esc(result.detail||'The mission has ended.')}</p></div><section class="panel spaceship-results"><h3>Ship systems restored</h3><p>${Number(result.solvedCount||0)} / 3</p>${hostReplayButton()}<button class="button button-secondary" id="spaceshipReturnVilla">Return to the Villa</button></section>`;
+    $('spaceshipReturnVilla').addEventListener('click',leaveCurrentRoom);
+    return;
+  }
+  const solved=room.spaceship?.solved||{};
+  const stations=[['power','⚡','Power core','Restore the ship’s power sequence.'],['navigation','🧭','Navigation','Plot a safe route through the star map.'],['comms','📡','Communications','Decode the rescue transmission.']];
+  content.innerHTML=`${gameIntro('🚀','Spaceship Escape','Your crew is aboard the Starling. The ship has lost power, its route is scrambled and the rescue radio is offline. Explore in first person and repair all three systems before the eight-minute timer ends.')}<div class="spaceship-hud"><div><small>CREW</small><strong>${room.players.map(p=>esc(p.avatar)+' '+esc(p.name)).join(' · ')}</strong></div><div><small>SYSTEMS RESTORED</small><strong>${Object.keys(solved).length} / 3</strong></div></div><div class="spaceship-game-frame"><canvas id="spaceshipCanvas" aria-label="First-person spaceship interior"></canvas><div class="spaceship-crosshair">＋</div><div class="spaceship-controls"><b>WASD</b> move · <b>Mouse</b> look · <b>E</b> interact · <b>Esc</b> release mouse</div><div class="spaceship-help">Find the glowing consoles. Each console has a clue nearby.</div><div class="spaceship-mobile-controls"><div><button data-ship-move="w">▲</button><div><button data-ship-move="a">◀</button><button data-ship-move="s">▼</button><button data-ship-move="d">▶</button></div></div><button id="shipMobileInteract">INTERACT</button></div></div><div class="spaceship-station-grid">${stations.map(([id,emoji,title,desc])=>`<article class="spaceship-station ${solved[id]?'station-solved':''}"><span>${emoji}</span><div><strong>${title}</strong><small>${solved[id]?`Restored by ${esc(solved[id].playerName||'a crewmate')}`:desc}</small></div><b>${solved[id]?'✓ RESTORED':'OFFLINE'}</b></article>`).join('')}</div><p class="spaceship-team-note">Everyone shares the same ship. One player can solve a system for the whole crew.</p>`;
+  window.dispatchEvent(new CustomEvent('pwm:spaceship-mount'));
 }
 
 function renderQuiz(){
@@ -585,7 +621,48 @@ renderGallery();
 showPage('home');
 
 
+function openVillaActivity(kind){
+  const mount=$('modalMount');
+  if(kind==='piano'){
+    const notes=[['C4',261.63],['D4',293.66],['E4',329.63],['F4',349.23],['G4',392],['A4',440],['B4',493.88],['C5',523.25]];
+    mount.innerHTML=`<div class="spaceship-modal-backdrop villa-activity-backdrop"><section class="spaceship-modal villa-activity-modal" role="dialog" aria-modal="true"><button class="spaceship-modal-close" id="villaActivityClose" aria-label="Close">×</button><span class="kicker">THE VILLA MUSIC CORNER</span><h2>Little Piano 🎹</h2><p>Play the keys to make your own tune. These are simple generated notes, not a recorded song.</p><div class="villa-piano-keys">${notes.map(([name,freq],i)=>`<button data-note="${freq}"><strong>${name}</strong><small>${i===7?'High C':'Play note'}</small></button>`).join('')}</div><p id="pianoFeedback" class="spaceship-modal-feedback">Try a little melody!</p></section></div>`;
+    mount.querySelectorAll('[data-note]').forEach(btn=>btn.addEventListener('click',()=>{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio){$('pianoFeedback').textContent='Audio is not available in this browser.';return;}const ctx=openVillaActivity.audio||(openVillaActivity.audio=new Audio());if(ctx.state==='suspended')ctx.resume();const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';osc.frequency.value=Number(btn.dataset.note);gain.gain.setValueAtTime(.0001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.16,ctx.currentTime+.025);gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+.42);osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+.44);$('pianoFeedback').textContent=`Playing ${btn.querySelector('strong').textContent} ♪`;}));
+  } else if(kind==='garden'){
+    const saved=(()=>{try{return JSON.parse(localStorage.getItem('pwm_garden')||'{"seeds":3,"flowers":0,"water":2}');}catch{return {seeds:3,flowers:0,water:2};}})();
+    const draw=()=>{mount.innerHTML=`<div class="spaceship-modal-backdrop villa-activity-backdrop"><section class="spaceship-modal villa-activity-modal" role="dialog" aria-modal="true"><button class="spaceship-modal-close" id="villaActivityClose" aria-label="Close">×</button><span class="kicker">THE VILLA GARDEN</span><h2>Grow a Little Garden 🌱</h2><p>Plant seeds, water them and build a tiny flower patch. Your garden is saved on this device.</p><div class="garden-stats"><span>🌰 Seeds <b>${saved.seeds}</b></span><span>🌼 Flowers <b>${saved.flowers}</b></span><span>💧 Water <b>${saved.water}</b></span></div><div class="garden-flower-row">${'🌼'.repeat(Math.min(saved.flowers,12))||'🪴🌱🪴'}</div><div class="garden-actions"><button class="button button-primary" id="gardenPlant" ${saved.seeds<1?'disabled':''}>Plant a seed</button><button class="button button-secondary" id="gardenWater" ${saved.water<1?'disabled':''}>Water a flower</button><button class="button button-light" id="gardenHarvest" ${saved.flowers<1?'disabled':''}>Collect a seed</button></div><p class="spaceship-modal-feedback" id="gardenFeedback" aria-live="polite"></p></section></div>`;
+      $('villaActivityClose').addEventListener('click',()=>mount.innerHTML='');
+      $('gardenPlant').addEventListener('click',()=>{if(saved.seeds<1)return;saved.seeds--;saved.flowers++;saved.water=Math.min(5,saved.water+1);localStorage.setItem('pwm_garden',JSON.stringify(saved));draw();});
+      $('gardenWater').addEventListener('click',()=>{if(saved.water<1)return;saved.water--;saved.flowers=Math.min(20,saved.flowers+1);localStorage.setItem('pwm_garden',JSON.stringify(saved));draw();});
+      $('gardenHarvest').addEventListener('click',()=>{if(saved.flowers<1)return;saved.flowers--;saved.seeds++;localStorage.setItem('pwm_garden',JSON.stringify(saved));draw();});
+    };draw();
+  } else if(kind==='aquarium'){
+    let snacks=0;
+    mount.innerHTML=`<div class="spaceship-modal-backdrop villa-activity-backdrop"><section class="spaceship-modal villa-activity-modal" role="dialog" aria-modal="true"><button class="spaceship-modal-close" id="villaActivityClose" aria-label="Close">×</button><span class="kicker">THE VILLA AQUARIUM</span><h2>Meet the Fish 🐠</h2><p>Four little fish live here. Give them a snack and watch them swim around the tank.</p><div class="aquarium-fish-display" aria-live="polite">🐠　🐟　🐡　🐠</div><button class="button button-primary" id="feedFish">Give the fish a snack</button><p class="spaceship-modal-feedback" id="fishFeedback">The fish are exploring their aquarium.</p></section></div>`;
+    $('villaActivityClose').addEventListener('click',()=>mount.innerHTML='');
+    $('feedFish').addEventListener('click',()=>{snacks++;$('fishFeedback').textContent=snacks===1?'The fish swim over for their first snack!':`The fish enjoyed snack number ${snacks}. Thanks for visiting!`;mount.querySelector('.aquarium-fish-display').classList.remove('fish-wiggle');void mount.querySelector('.aquarium-fish-display').offsetWidth;mount.querySelector('.aquarium-fish-display').classList.add('fish-wiggle');});
+  }
+  const close=$('villaActivityClose');if(close)close.addEventListener('click',()=>mount.innerHTML='');
+  const backdrop=mount.querySelector('.villa-activity-backdrop');if(backdrop)backdrop.addEventListener('click',e=>{if(e.target===backdrop)mount.innerHTML='';});
+}
+
 // Public hooks shared by the 3D Villa and the solo mini-game.
+function openSpaceshipStation(station){
+  if(!room || room.mode!=='spaceship' || room.phase!=='playing')return;
+  const configs={
+    power:{title:'Power Core',clue:'The engineer’s note says: BLUE first, GOLD second, BLUE third, MINT last. Repeat the sequence.',prompt:'Choose the sequence shown in the engineer’s note.',options:[['BLUE · GOLD · BLUE · MINT','BLUE-GOLD-BLUE-MINT'],['GOLD · BLUE · MINT · BLUE','GOLD-BLUE-MINT-BLUE'],['BLUE · MINT · GOLD · BLUE','BLUE-MINT-GOLD-BLUE']]},
+    navigation:{title:'Navigation Console',clue:'The route note reads: Visit the MOON before EARTH. MARS is the final destination. Do not select the asteroid belt.',prompt:'Which route follows the note?',options:[['MOON → EARTH → MARS','MOON-EARTH-MARS'],['EARTH → MOON → MARS','EARTH-MOON-MARS'],['MOON → MARS → EARTH','MOON-MARS-EARTH']]},
+    comms:{title:'Rescue Radio',clue:'The radio has a number code: 19 – 20 – 1 – 18. The crew manual says A=1, B=2, C=3…',prompt:'Decode the four-letter rescue word.',input:true}
+  };
+  const cfg=configs[station];if(!cfg)return;
+  const mount=$('modalMount');
+  mount.innerHTML=`<div class="spaceship-modal-backdrop"><section class="spaceship-modal" role="dialog" aria-modal="true" aria-labelledby="spaceshipModalTitle"><button class="spaceship-modal-close" id="spaceshipModalClose" aria-label="Close">×</button><span class="kicker">STARLING · SHIP SYSTEM</span><h2 id="spaceshipModalTitle">${cfg.title}</h2><p>${cfg.clue}</p><strong>${cfg.prompt}</strong><div class="spaceship-modal-options">${cfg.options?cfg.options.map(([label,value])=>`<button class="button button-secondary" data-ship-answer="${value}">${label}</button>`).join(''):`<input id="shipAnswer" maxlength="12" autocomplete="off" placeholder="Enter decoded word"><button class="button button-primary" id="shipSubmit">Submit code</button>`}</div><p class="spaceship-modal-feedback" id="shipFeedback" aria-live="polite"></p></section></div>`;
+  const close=()=>{mount.innerHTML='';};$('spaceshipModalClose').addEventListener('click',close);
+  const submit=async answer=>{const feedback=$('shipFeedback');const buttons=mount.querySelectorAll('button');buttons.forEach(b=>b.disabled=true);const res=await emitAck('spaceship:solve',{station,answer});if(res?.ok){close();showToast(`${cfg.title} restored! The whole crew can see it.`);}else{feedback.textContent=res?.error||'That answer did not work. Check the clue and try again.';buttons.forEach(b=>b.disabled=false);}};
+  mount.querySelectorAll('[data-ship-answer]').forEach(btn=>btn.addEventListener('click',()=>submit(btn.dataset.shipAnswer)));
+  if(cfg.input){$('shipSubmit').addEventListener('click',()=>submit($('shipAnswer').value.trim()));$('shipAnswer').addEventListener('keydown',e=>{if(e.key==='Enter')submit($('shipAnswer').value.trim());});}
+  mount.querySelector('.spaceship-modal-backdrop').addEventListener('click',e=>{if(e.target===e.currentTarget)close();});
+}
+
 window.Partwithme = {
   showPage,
   showToast,
@@ -595,7 +672,9 @@ window.Partwithme = {
   openLibrary(){ openLibraryReader(); },
   openStudio(){ showPage('studio'); },
   getProfile(){ return { ...profile }; },
-  villaGuideTalk(){ const tip=VILLA_GUIDE_TIPS[villaGuideTipIndex%VILLA_GUIDE_TIPS.length];villaGuideTipIndex++;showToast(`Pip the Owl: ${tip}`); }
+  villaGuideTalk(){ const tip=VILLA_GUIDE_TIPS[villaGuideTipIndex%VILLA_GUIDE_TIPS.length];villaGuideTipIndex++;showToast(`Pip the Owl: ${tip}`); },
+  openSpaceshipStation,
+  openVillaActivity
 };
 window.pwmSocket = socket;
 window.addEventListener('pwm:profile-updated',()=>{

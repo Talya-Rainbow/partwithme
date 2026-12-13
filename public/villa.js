@@ -17,6 +17,11 @@ const clock = new THREE.Clock();
 const visitorInfo = (window.Partwithme?.getProfile?.() || { name: 'Mystery Guest', avatar: '🦊', color: '#8b72e8' });
 const movement = new THREE.Vector3();
 const colliders = [];
+let aquariumFish = null;
+let villaDoor = null;
+let villaDoorAngle = 0;
+let villaDoorTarget = 0;
+let doorSequence = null;
 
 function mat(color, roughness = .8, extra = {}) { if (typeof roughness === 'object') { extra = roughness; roughness = extra.roughness ?? .8; } return new THREE.MeshStandardMaterial({ color, roughness, ...extra }); }
 function box(parent, size, position, material, options = {}) {
@@ -190,6 +195,47 @@ function createScene() {
   box(capsuleMachine,[.47,.34,.08],[0,.27,.69],mat('#584568'));
   const capsuleLabel=makeLabel('LUCKY CAPSULES','#fff0c5');capsuleLabel.position.set(0,2.55,0);capsuleMachine.add(capsuleLabel);
 
+  // Interactive piano: eight real keyboard keys with a bench.
+  const piano = new THREE.Group(); piano.position.set(-7.0,0,3.65); scene.add(piano);
+  box(piano,[1.85,1.75,.62],[0,.9,0],mat('#493c58'));
+  box(piano,[1.95,.18,.72],[0,1.82,.02],mat('#6e566d'));
+  box(piano,[1.88,.16,.8],[0,.18,.02],mat('#5c4963'));
+  for(let i=0;i<14;i++) box(piano,[.125,.12,.47],[-.82+i*.126,1.73,.48],mat(i%7===0?'#fff0df':'#fffaf1'));
+  for(let i=0;i<10;i++) if(![2,6,9].includes(i%7)) box(piano,[.075,.13,.24],[-.75+i*.176,1.79,.28],mat('#2e2938'));
+  box(piano,[1.45,.48,.48],[0,.5,1.0],mat('#8b6e83'));
+  const pianoLabel=makeLabel('PIANO  ♪','#fff0c5');pianoLabel.position.set(0,2.35,0);piano.add(pianoLabel);
+
+  // Aquarium with glass, water, moving fish and bubbles.
+  const aquarium = new THREE.Group(); aquarium.position.set(-3.0,0,-6.7); scene.add(aquarium);
+  box(aquarium,[2.65,1.75,.12],[0,1.75,0],mat('#8ed4e2',{transparent:true,opacity:.28,roughness:.12,metalness:.18}));
+  box(aquarium,[2.5,1.55,.12],[0,1.75,.72],mat('#8ed4e2',{transparent:true,opacity:.25,roughness:.12,metalness:.15}));
+  box(aquarium,[2.55,.18,.85],[0,.9,.36],mat('#4e8e9d'));
+  box(aquarium,[2.55,.12,.85],[0,2.62,.36],mat('#b5dce2'));
+  box(aquarium,[2.5,.5,.78],[0,1.15,.36],mat('#32849b',{transparent:true,opacity:.82}));
+  const fishGroup=new THREE.Group();fishGroup.position.y=1.7;aquarium.add(fishGroup);aquariumFish=fishGroup;
+  for(let i=0;i<4;i++){const fish=new THREE.Group();const body=new THREE.Mesh(new THREE.SphereGeometry(.18,12,9),mat(['#f3b66d','#f19bb2','#b5a3e8','#8bd3bd'][i]));body.scale.set(1.35,.72,.55);fish.add(body);const tail=new THREE.Mesh(new THREE.ConeGeometry(.12,.24,8),mat('#f4d18c'));tail.position.x=-.25;tail.rotation.z=Math.PI/2;fish.add(tail);fish.position.set(-.8+(i%2)*1.1,.05+(i%3)*.18,0);fish.userData.phase=i*1.7;fishGroup.add(fish);}
+  for(let i=0;i<7;i++){const bubble=new THREE.Mesh(new THREE.SphereGeometry(.035+(i%3)*.012,8,8),mat('#d8f8ff',{transparent:true,opacity:.7,emissive:'#7bcfe8',emissiveIntensity:.35}));bubble.position.set(-.9+(i%4)*.58,1.2+(i%3)*.28,.25);bubble.userData.bubble=true;bubble.userData.phase=i*.8;aquarium.add(bubble);}
+  const tankLabel=makeLabel('AQUARIUM  🐠','#d9f7ff');tankLabel.position.set(0,3.05,.2);aquarium.add(tankLabel);
+
+  // Garden planter with little flowers that can be grown from the activity panel.
+  const garden = new THREE.Group(); garden.position.set(4.3,0,4.55); scene.add(garden);
+  box(garden,[3.2,.45,2.2],[0,.32,0],mat('#9b705d'));
+  box(garden,[2.95,.18,1.95],[0,.58,0],mat('#594c43'));
+  for(let i=0;i<7;i++){const stem=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,.5,6),mat('#6f9c70'));stem.position.set(-1.15+(i%4)*.7,.88,-.55+Math.floor(i/4)*.8);garden.add(stem);const bloom=new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),mat(['#f1a7bd','#e9ca7e','#bda8e9'][i%3]));bloom.position.set(stem.position.x,1.18,stem.position.z);garden.add(bloom);}
+  const gardenLabel=makeLabel('GARDEN  ✿','#e4f5d8');gardenLabel.position.set(0,1.95,0);garden.add(gardenLabel);
+
+  // A real hinged doorway in the Villa wall for game-world transitions.
+  const doorFrame = new THREE.Group(); doorFrame.position.set(9.12,0,-4.55); scene.add(doorFrame);
+  box(doorFrame,[.34,4.0,.24],[0,2.0,-.98],mat('#d9b78f'));
+  box(doorFrame,[.34,4.0,.24],[0,2.0,.98],mat('#d9b78f'));
+  box(doorFrame,[.38,.3,2.2],[0,3.95,0],mat('#e8cda4'));
+  villaDoor = new THREE.Group(); villaDoor.position.set(9.0,0,-5.48); scene.add(villaDoor);
+  box(villaDoor,[.16,3.65,1.86],[0,1.82,.93],mat('#755b79'));
+  box(villaDoor,[.2,3.25,1.5],[.1,1.82,.93],mat('#9c7b9c'));
+  const doorStar=new THREE.Mesh(new THREE.OctahedronGeometry(.22),mat('#ffe5a4',{emissive:'#ffd37a',emissiveIntensity:.9}));doorStar.position.set(.23,2.0,.93);villaDoor.add(doorStar);
+  const doorLabel=makeLabel('GAME GATE  ✦','#fff0c5');doorLabel.position.set(0,4.45,0);doorFrame.add(doorLabel);
+  addSparkles(doorFrame,0,2.4,0,12);
+
   // Small rug and framed art.
   const rug=new THREE.Mesh(new THREE.CylinderGeometry(3.4,3.4,.06,64),mat('#967ca8')); rug.scale.set(1.15,1,.56); rug.position.set(0,.04,2.7); scene.add(rug);
   box(scene,[1.8,1.25,.15],[-7.1,4.15,-7.7],mat('#d9b7be'));
@@ -202,7 +248,7 @@ function createScene() {
   pip.userData.leftArm.rotation.z = -.12;
 
   player = createCharacter(visitorInfo.name, visitorInfo.avatar, visitorInfo.color, true); player.position.set(0,0,6.2); scene.add(player);
-  colliders.push({x:0,z:4.5,r:1.55},{x:7.1,z:2.6,r:.85},{x:7.15,z:-.55,r:.8},{x:-7.65,z:-1,r:.85},{x:-5.3,z:-3.8,r:.65},{x:-4.65,z:-.15,r:.8},{x:5.1,z:-6.6,r:1.1});
+  colliders.push({x:0,z:4.5,r:1.55},{x:7.1,z:2.6,r:.85},{x:7.15,z:-.55,r:.8},{x:-7.65,z:-1,r:.85},{x:-5.3,z:-3.8,r:.65},{x:-4.65,z:-.15,r:.8},{x:5.1,z:-6.6,r:1.1},{x:-7,z:3.65,r:.9},{x:-3,z:-6.7,r:1.1},{x:4.3,z:4.55,r:1.3});
 }
 function resize() {
   if(!renderer || !camera) return;
@@ -226,7 +272,11 @@ function nearestTarget() {
     {id:'capsules',x:7.15,z:-.55,r:1.65,prompt:'Turn the Lucky Capsule Machine',action:()=>window.Partwithme?.openArcade?.()},
     {id:'books',x:-7.65,z:-1,r:1.7,prompt:'Choose a book and read it',action:()=>window.Partwithme?.openLibrary?.()},
     {id:'studio',x:-4.65,z:-.15,r:1.7,prompt:'Draw and animate in ProStudio',action:()=>window.Partwithme?.openStudio?.()},
-    {id:'pip',x:2.7,z:-2.15,r:1.8,prompt:'Ask Pip the Owl for a helpful tip',action:()=>window.Partwithme?.villaGuideTalk?.()}
+    {id:'pip',x:2.7,z:-2.15,r:1.8,prompt:'Ask Pip the Owl for a helpful tip',action:()=>window.Partwithme?.villaGuideTalk?.()},
+    {id:'piano',x:-7,z:3.65,r:1.8,prompt:'Play the piano',action:()=>window.Partwithme?.openVillaActivity?.('piano')},
+    {id:'aquarium',x:-3,z:-6.7,r:1.8,prompt:'Visit the aquarium',action:()=>window.Partwithme?.openVillaActivity?.('aquarium')},
+    {id:'garden',x:4.3,z:4.55,r:1.8,prompt:'Tend the garden',action:()=>window.Partwithme?.openVillaActivity?.('garden')},
+    {id:'gamegate',x:8.2,z:-4.55,r:1.6,prompt:'Open the magical game gate',action:()=>{villaDoorTarget=-1.25;window.Partwithme?.showToast?.('The game gate opens with a shimmer. Choose a game from the fairy menu.');}}
   ];
   const nearbyVisitor=[...visitors.entries()].map(([id,group])=>({id,x:group.position.x,z:group.position.z,r:1.45,prompt:`Wave hello to ${group.userData.name}`,action:()=>{socket?.emit('villa:emote',{emote:'wave'});window.Partwithme?.showToast?.(`You waved hello to ${group.userData.name}!`);}})).find(t=>Math.hypot(p.x-t.x,p.z-t.z)<t.r);
   return targets.find(t=>Math.hypot(p.x-t.x,p.z-t.z)<t.r)||nearbyVisitor||null;
@@ -278,12 +328,27 @@ function bindTouchControls(){
   });
 }
 function update(dt, elapsed) {
+  if(doorSequence){
+    doorSequence.elapsed+=dt;
+    const t=Math.min(1,doorSequence.elapsed/doorSequence.duration);
+    const distance=t*doorSequence.totalLength;
+    let travelled=0,segment=0;
+    while(segment<doorSequence.lengths.length-1 && travelled+doorSequence.lengths[segment]<distance){travelled+=doorSequence.lengths[segment];segment++;}
+    const segmentLength=doorSequence.lengths[segment]||1;
+    const local=THREE.MathUtils.clamp((distance-travelled)/segmentLength,0,1);
+    player.position.lerpVectors(doorSequence.points[segment],doorSequence.points[segment+1],local);
+    const delta=doorSequence.points[segment+1].clone().sub(doorSequence.points[segment]);
+    player.rotation.y=Math.atan2(delta.x,delta.z);
+    player.position.y=Math.abs(Math.sin(doorSequence.elapsed*8))*.055;
+    if(t>.7)villaDoorTarget=-1.25;
+    if(t>=1){const done=doorSequence.done;doorSequence=null;done?.();}
+  }
   let dx=0,dz=0;
   if(keys.has('w')||keys.has('arrowup')) dz-=1;
   if(keys.has('s')||keys.has('arrowdown')) dz+=1;
   if(keys.has('a')||keys.has('arrowleft')) dx-=1;
   if(keys.has('d')||keys.has('arrowright')) dx+=1;
-  const moving=dx!==0||dz!==0;
+  const moving=!doorSequence&&(dx!==0||dz!==0);
   if(moving){
     movement.set(dx,0,dz).normalize();
     const speed=(keys.has('shift')?6.4:4.4)*dt;
@@ -298,6 +363,8 @@ function update(dt, elapsed) {
     sendPosition();
   } else player.position.y=THREE.MathUtils.lerp(player.position.y,0,dt*8);
   if(player.userData.sittingUntil>Date.now()){player.position.y=-.25;} else if(!moving) player.position.y=THREE.MathUtils.lerp(player.position.y,0,dt*6);
+  if(aquariumFish) aquariumFish.children.forEach((fish,i)=>{fish.position.x=Math.sin(elapsed*.65+fish.userData.phase)*.72;fish.position.y=.05+Math.sin(elapsed*1.2+fish.userData.phase)*.14;fish.rotation.y=Math.cos(elapsed*.65+fish.userData.phase)>0?0:Math.PI;});
+  if(villaDoor) villaDoor.rotation.y=THREE.MathUtils.damp(villaDoor.rotation.y,villaDoorTarget,5,dt);
   if(player.userData.emoteUntil>Date.now()) player.userData.leftArm.rotation.z=Math.sin(elapsed*18)*.85-.8; else player.userData.leftArm.rotation.z=THREE.MathUtils.lerp(player.userData.leftArm.rotation.z,0,dt*7);
   const target=nearestTarget(); setPrompt(target);
   // Camera follows gently from behind the avatar.
@@ -322,6 +389,7 @@ try {
   document.getElementById('villaInteractButton').addEventListener('click',interact);
   document.getElementById('villaWaveButton').addEventListener('click',()=>{wave(player);socket?.emit('villa:emote',{emote:'wave'});});
   window.addEventListener('pwm:villa-interact',interact);
+  window.addEventListener('pwm:villa:door-transition',()=>{villaDoorTarget=-1.25;});
   window.addEventListener('pwm:villa-players',e=>{
     const list=e.detail||[]; const ids=new Set(list.map(v=>v.id));
     for(const [id,obj] of visitors) if(!ids.has(id)){scene.remove(obj);visitors.delete(id);remoteTargets.delete(id);}
@@ -341,6 +409,15 @@ try {
     player.children[0].material.color.set(p.color);
   });
   window.Partwithme && (window.Partwithme.villaReady=true);
+  if(window.Partwithme) window.Partwithme.beginVillaDoorSequence = callback => {
+    if(doorSequence){doorSequence.done=callback;return;}
+    keys.clear();
+    const start=player.position.clone();
+    const points=[start,new THREE.Vector3(3.15,0,6.2),new THREE.Vector3(8.05,0,6.2),new THREE.Vector3(8.05,0,-4.55)];
+    const lengths=points.slice(1).map((point,index)=>point.distanceTo(points[index]));
+    const totalLength=lengths.reduce((sum,value)=>sum+value,0);
+    doorSequence={points,lengths,totalLength,duration:Math.max(2.8,totalLength/5.4),elapsed:0,done:callback};
+  };
   loading.classList.add('done'); setTimeout(()=>loading.remove(),600);
   const joinVilla=()=>{const p=window.Partwithme?.getProfile?.()||visitorInfo;socket?.emit('villa:join',p,result=>{document.getElementById('villaConnectionLabel').textContent=result?.ok?'Connected to the shared Villa':'Villa connection unavailable';});};
   socket?.on('connect',joinVilla); if(socket?.connected) joinVilla();
