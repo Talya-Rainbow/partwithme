@@ -32,7 +32,7 @@ let mysterySketchDraft = null;
 let mysterySketchApi = null;
 let villaGuideTipIndex = 0;
 let gameTransitionPending = false;
-const VILLA_GUIDE_TIPS = ['WASD or the arrow keys move your avatar. Hold Shift to run.','Walk up to an object until the E prompt appears, then press E.','The library has four short stories. You can read while a party countdown is running.','The Lucky Capsule Machine gives you a random quick mini-game.','Choose a party mode in the fairy menu, then share the room code with your friends.','The drawing desk opens ProStudio. In a drawing game, artwork can be sent back into the round.'];
+const VILLA_GUIDE_TIPS = ['WASD or the arrow keys move your avatar. Hold Shift to run.','Walk up to an object until the E prompt appears, then press E.','The library has four short stories. You can read while a party countdown is running.','The Lucky Capsule Machine gives you a random quick mini-game.','Choose a party mode in the fairy menu, then share the room code with your friends.','Creative Studio has drawing, animation, block coding, comics, stories and ProStudio. In a drawing game, ProStudio artwork can be sent back into the round.'];
 
 function loadProfile(){
   try { return { name:'Mystery Guest', avatar:'🦊', color:COLORS[0], ...JSON.parse(localStorage.getItem('pwm_profile') || '{}') }; }

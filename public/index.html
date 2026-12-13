@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#302a53">
   <meta name="description" content="Partwithme — your cozy little world for games, friends and stories.">
-  <title>Partwithme.exe — Magical Wonderland v8</title>
+  <title>Partwithme.exe — Creative Studio v9</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
@@ -31,7 +31,7 @@
         <div class="profile-details"><strong id="miniName">Mystery Guest</strong><small>LOCAL PROFILE</small></div>
         <button class="icon-button" data-page="avatar" aria-label="Edit profile">⚙</button>
       </div>
-      <div class="sidebar-foot"><span class="status-dot"></span> MAGICAL WONDERLAND <span class="version">v8.0</span></div>
+      <div class="sidebar-foot"><span class="status-dot"></span> MAGICAL WONDERLAND <span class="version">v9.0</span></div>
     </aside>
 
     <main class="main-area">
@@ -88,7 +88,7 @@
               <div class="menu-section-intro solo-menu-intro"><span>✦ PLAY RIGHT NOW</span><small>Jump into a game without waiting for a party.</small></div>
               <button class="solo-launch-card" id="launchStarCatcher"><span class="solo-launch-icon">🌟</span><span><b>Star Catcher</b><small>Collect glowing stars in a tiny magical challenge.</small><em>SOLO MINI GAME · 60 SECONDS</em></span><span class="solo-launch-arrow">↗</span></button>
               <button class="solo-launch-card capsule-launch-card" id="launchCapsules"><span class="solo-launch-icon">🟣</span><span><b>Lucky Capsule Machine</b><small>Turn the knob and get a surprise mini-game.</small><em>10 RANDOM MINI-GAMES</em></span><span class="solo-launch-arrow">↗</span></button>
-              <button class="solo-launch-card studio-launch-card" id="launchCreativeStudio"><span class="solo-launch-icon">🎨</span><span><b>Creative Studio · ProStudio</b><small>Draw, use layers, make frame-by-frame animations and save your projects.</small><em>FULL DRAWING + ANIMATION EDITOR</em></span><span class="solo-launch-arrow">↗</span></button>
+              <button class="solo-launch-card studio-launch-card" id="launchCreativeStudio"><span class="solo-launch-icon">🎨</span><span><b>Creative Studio · Creator Arcade</b><small>Draw, animate, make little games, comics and stories.</small><em>DRAW · CODE · CREATE</em></span><span class="solo-launch-arrow">↗</span></button>
               <div class="menu-coming-heading"><span>✦ LITTLE THINGS TO DO</span><small>Explore while your friends are getting ready</small></div>
               <div class="villa-activity-shortcuts"><button id="menuOpenLibrary">📚 Open the story library</button><button id="menuOpenCapsules">🎁 Try a surprise mini-game</button></div>
               <div class="menu-coming-heading"><span>✦ MORE WORLDS TO EXPLORE</span><small>These will unlock as they are built</small></div>
@@ -96,7 +96,7 @@
                 <div class="future-game-card"><span>🚪</span><div><b>More Escape Rooms</b><small>Spaceship Escape is playable now; more worlds are planned.</small></div><em>MORE COMING SOON</em></div>
                 <div class="future-game-card"><span>🎮</span><div><b>More Mini Games</b><small>Little games for a spare minute</small></div><em>IN DEVELOPMENT</em></div>
                 <div class="future-game-card"><span>🌙</span><div><b>Adventures</b><small>Explore bigger interactive stories</small></div><em>IN DEVELOPMENT</em></div>
-                <button class="future-game-card future-game-button" id="menuCreativeStudio"><span>🪄</span><div><b>Creative Studio</b><small>Draw and animate in ProStudio</small></div><em>OPEN STUDIO ↗</em></button>
+                <button class="future-game-card future-game-button" id="menuCreativeStudio"><span>🪄</span><div><b>Creative Studio</b><small>Draw, animate, code, write and create</small></div><em>OPEN STUDIO ↗</em></button>
               </div>
             </div>
             <div class="menu-panel-footer"><div><span class="menu-selected-label">SELECTED MULTIPLAYER GAME</span><strong id="menuSelectedMode">Murder Mystery</strong></div><button class="button menu-start-button" id="menuCreateParty">Create a party <span>↗</span></button></div>
@@ -135,9 +135,29 @@
       </section>
 
       <section class="page" id="page-studio">
-        <div class="studio-page-heading"><div><span class="kicker">DRAW · LAYER · ANIMATE</span><h1>Creative Studio<span class="accent-dot">.</span></h1><p>Powered by your ProStudio drawing and animation editor.</p></div><div class="studio-heading-actions"><button class="button button-secondary" id="studioBackToVilla">← Back to the Villa</button><a class="button button-primary" href="/prostudio.html" target="_blank" rel="noopener">Open ProStudio in a new tab ↗</a></div></div>
-        <div class="studio-frame-wrap"><iframe id="proStudioFrame" src="/prostudio.html" title="ProStudio drawing and animation editor" loading="lazy" allow="clipboard-read; clipboard-write"></iframe></div>
-        <p class="studio-note">Your ProStudio projects are saved in this browser on this device. Use its PNG/GIF/Video export tools to save artwork files.</p>
+        <div class="studio-page-heading"><div><span class="kicker">MAKE · PLAY · SHARE</span><h1>Creative Studio<span class="accent-dot">.</span></h1><p>A whole creative workshop for games, drawings, comics, stories and animation.</p></div><div class="studio-heading-actions"><button class="button button-secondary" id="studioBackToVilla">← Back to the Villa</button></div></div>
+        <div id="creativeHome" class="creative-home">
+          <div class="creative-welcome panel"><div class="creative-welcome-copy"><span class="kicker">YOUR IDEAS LIVE HERE</span><h2>What are we making today?</h2><p>Start with a blank canvas, build a tiny game with blocks, make a comic, or open the advanced ProStudio editor.</p><div class="creative-welcome-stats"><span>✦ Projects save on this device</span><span>↔ Phone + computer tools</span><span>⬇ Export your creations</span></div></div><div class="creative-welcome-art" aria-hidden="true"><span>🎨</span><i>✦</i><b>🎮</b><em>📚</em></div></div>
+          <div class="creative-section-heading"><div><span class="kicker">PICK A WORKSHOP</span><h2>Make something</h2></div><span class="creative-local-pill">PERSONAL WORKSPACE</span></div>
+          <div class="creative-tool-grid">
+            <button class="creative-tool-card" data-creative-open="drawing"><span class="creative-tool-art art-drawing">🖌️</span><span class="creative-tool-copy"><small>ART & ILLUSTRATION</small><strong>Drawing Studio</strong><em>Draw with brushes, colors, undo and export.</em></span><span class="creative-tool-arrow">↗</span></button>
+            <button class="creative-tool-card" data-creative-open="animation"><span class="creative-tool-art art-animation">🎞️</span><span class="creative-tool-copy"><small>FRAME BY FRAME</small><strong>Animation Studio</strong><em>Draw frames, duplicate them and play your animation.</em></span><span class="creative-tool-arrow">↗</span></button>
+            <button class="creative-tool-card" data-creative-open="maker"><span class="creative-tool-art art-maker">🧩</span><span class="creative-tool-copy"><small>SCRATCH-STYLE BLOCKS</small><strong>Game Maker</strong><em>Build a little program by snapping visual blocks into a script.</em></span><span class="creative-tool-arrow">↗</span></button>
+            <button class="creative-tool-card" data-creative-open="comic"><span class="creative-tool-art art-comic">💬</span><span class="creative-tool-copy"><small>PANELS & SPEECH</small><strong>Comic Studio</strong><em>Make a four-panel comic with captions and speech.</em></span><span class="creative-tool-arrow">↗</span></button>
+            <button class="creative-tool-card" data-creative-open="story"><span class="creative-tool-art art-story">📖</span><span class="creative-tool-copy"><small>WRITE YOUR WORLD</small><strong>Story Studio</strong><em>Write chapters and preview them like a little book.</em></span><span class="creative-tool-arrow">↗</span></button>
+            <button class="creative-tool-card creative-tool-pro" data-creative-open="prostudio"><span class="creative-tool-art art-pro">✨</span><span class="creative-tool-copy"><small>ADVANCED DRAWING & ANIMATION</small><strong>ProStudio</strong><em>Open the existing full editor with its detailed tools.</em><span class="creative-device-hint">Better on a computer · phone still allowed</span></span><span class="creative-tool-arrow">↗</span></button>
+            <article class="creative-tool-card is-coming"><span class="creative-tool-art art-music">🎵</span><span class="creative-tool-copy"><small>PLANNED WORKSHOP</small><strong>Music Studio</strong><em>Compose original tunes, beats and sound effects.</em><span class="creative-coming-label">COMING LATER</span></span></article>
+            <article class="creative-tool-card is-coming"><span class="creative-tool-art art-3d">🧊</span><span class="creative-tool-copy"><small>PLANNED WORKSHOP</small><strong>3D Studio</strong><em>Build objects, characters and places for your worlds.</em><span class="creative-coming-label">COMING LATER</span></span></article>
+          </div>
+          <div class="creative-section-heading creative-project-heading"><div><span class="kicker">PICK UP WHERE YOU LEFT OFF</span><h2>My Project Desk</h2><p>Projects save in this browser. Use a backup file to move them to another device.</p></div><div class="creative-project-controls"><button class="button button-light" id="creativeImportButton">Import backup ↑</button><input type="file" id="creativeImportInput" accept="application/json,.json" hidden><button class="button button-light" id="creativeExportBackup">Backup projects ↓</button><button class="button button-secondary" id="creativeNewProject">＋ New project</button></div></div>
+          <div id="creativeProjectGrid" class="creative-project-grid"><div class="creative-empty-project"><span>🗂️</span><strong>Your desk is ready</strong><p>Start a drawing, game, comic or story. Your saved projects will appear here.</p></div></div>
+          <div class="creative-sharing-note"><span>🌱</span><div><strong>Community Creations is the next step</strong><p>Publishing, creator profiles, comments and public remixing need community accounts and moderation. This version keeps projects private on your device until those systems are built.</p></div></div>
+        </div>
+        <div id="creativeEditor" class="creative-editor hidden">
+          <div class="creative-editor-top"><button class="button button-secondary" id="creativeBackHome">← Project Desk</button><div><span class="kicker" id="creativeEditorKicker">WORKSHOP</span><h2 id="creativeEditorTitle">Drawing Studio</h2></div><span id="creativeSaveStatus" class="creative-save-status">Not saved yet</span></div>
+          <div id="creativeEditorMount"></div>
+        </div>
+        <div id="creativeDeviceModal" class="creative-device-modal hidden" role="dialog" aria-modal="true" aria-labelledby="creativeDeviceTitle"><div class="creative-device-card"><span class="creative-device-icon" id="creativeDeviceIcon">💻</span><span class="kicker">DEVICE TIP</span><h2 id="creativeDeviceTitle">A little heads-up</h2><p id="creativeDeviceText">This experience works on your device.</p><button class="button button-primary" id="creativeDeviceContinue">OK, let's go!</button><button class="creative-device-cancel" id="creativeDeviceCancel">Not now</button></div></div>
       </section>
 
       <section class="page" id="page-lobby">
@@ -198,6 +218,7 @@
   <div id="modalMount"></div>
   <script src="/socket.io/socket.io.js"></script>
   <script src="app.js"></script>
+  <script src="creative-studio.js"></script>
   <script src="minigame.js"></script>
   <script src="capsules.js"></script>
   <script type="module" src="villa.js"></script>

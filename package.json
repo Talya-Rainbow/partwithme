@@ -1,8 +1,8 @@
 {
   "name": "partwithme-exe",
-  "version": "8.0.0",
+  "version": "9.0.0",
   "private": true,
-  "description": "Partwithme Magical Wonderland with interactive Villa activities, ProStudio, capsule mini-games, party modes and a cooperative first-person spaceship escape room",
+  "description": "Partwithme Creative Studio expansion with interactive Villa activities, ProStudio, capsule mini-games, party modes and a cooperative first-person spaceship escape room",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
