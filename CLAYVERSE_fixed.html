@@ -1,0 +1,1442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CLAYVERSE – Interactive 3D Clay Sculpting</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #1a1d24;
+    --panel2: #22262f;
+    --border: #2e3440;
+    --accent: #5b8def;
+    --accent2: #3d6fd8;
+    --text: #e8eaed;
+    --text-dim: #9aa0a6;
+    --danger: #e06c75;
+    --success: #98c379;
+    --tool-active: #5b8def;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+  #app {
+    display: grid;
+    grid-template-columns: 56px 1fr 280px;
+    grid-template-rows: 40px 1fr 28px;
+    width: 100%; height: 100%;
+  }
+  /* Top bar */
+  #topbar {
+    grid-column: 1 / -1;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    gap: 8px;
+    z-index: 20;
+  }
+  .logo {
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: 0.5px;
+    color: var(--accent);
+    margin-right: 12px;
+  }
+  .top-btn {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .top-btn:hover { background: #2a2f3a; }
+  .top-btn:active { background: var(--accent2); }
+  .top-btn.danger { border-color: #5a3030; color: #f0a0a0; }
+  .spacer { flex: 1; }
+  .status-pill {
+    font-size: 11px;
+    color: var(--text-dim);
+    background: var(--panel2);
+    padding: 3px 8px;
+    border-radius: 10px;
+  }
+
+  /* Left toolbar */
+  #toolbar {
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 8px 0;
+    gap: 4px;
+    overflow-y: auto;
+    z-index: 10;
+  }
+  .tool-btn {
+    width: 42px; height: 42px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: var(--text-dim);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    transition: all 0.15s;
+    position: relative;
+  }
+  .tool-btn:hover { background: var(--panel2); color: var(--text); }
+  .tool-btn.active {
+    background: rgba(91,141,239,0.18);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .tool-btn span.label {
+    font-size: 8px;
+    margin-top: 2px;
+    letter-spacing: 0.2px;
+  }
+  .tool-sep {
+    width: 28px;
+    height: 1px;
+    background: var(--border);
+    margin: 6px 0;
+  }
+
+  /* Viewport */
+  #viewport-wrap {
+    position: relative;
+    background: #0a0c10;
+    overflow: hidden;
+  }
+  #viewport {
+    width: 100%; height: 100%;
+    display: block;
+  }
+  #viewport-overlay {
+    position: absolute;
+    top: 10px; left: 10px;
+    pointer-events: none;
+    font-size: 11px;
+    color: var(--text-dim);
+    background: rgba(0,0,0,0.45);
+    padding: 4px 8px;
+    border-radius: 4px;
+  }
+  #brush-cursor {
+    position: absolute;
+    border: 1.5px solid rgba(255,255,255,0.7);
+    border-radius: 50%;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    display: none;
+    z-index: 5;
+  }
+  #brush-cursor.inner {
+    border-color: rgba(91,141,239,0.9);
+  }
+
+  /* Right panel */
+  #sidebar {
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    z-index: 10;
+  }
+  .panel-section {
+    border-bottom: 1px solid var(--border);
+    padding: 10px 12px;
+  }
+  .panel-title {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+  }
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .slider-row label {
+    font-size: 12px;
+    width: 64px;
+    color: var(--text);
+  }
+  .slider-row input[type=range] {
+    flex: 1;
+    height: 4px;
+    -webkit-appearance: none;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+  }
+  .slider-row input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+  }
+  .slider-val {
+    font-size: 11px;
+    width: 36px;
+    text-align: right;
+    color: var(--text-dim);
+  }
+  .chk-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 12px;
+  }
+  .chk-row input { accent-color: var(--accent); }
+  .btn-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .small-btn {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 5px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .small-btn:hover { background: #2a2f3a; }
+  .small-btn.active { background: rgba(91,141,239,0.25); border-color: var(--accent); }
+
+  /* Object list */
+  #object-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 6px 8px;
+  }
+  .obj-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 6px;
+    border-radius: 4px;
+    font-size: 12px;
+    cursor: pointer;
+    margin-bottom: 2px;
+  }
+  .obj-item:hover { background: var(--panel2); }
+  .obj-item.selected { background: rgba(91,141,239,0.2); }
+  .obj-item .vis, .obj-item .lock {
+    width: 16px; text-align: center; opacity: 0.7; cursor: pointer;
+  }
+  .obj-item .name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .obj-item input.rename {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--accent);
+    color: var(--text);
+    font-size: 12px;
+    padding: 1px 4px;
+    border-radius: 2px;
+  }
+
+  /* Color / material */
+  .color-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .color-row input[type=color] {
+    width: 32px; height: 24px;
+    border: none;
+    background: none;
+    cursor: pointer;
+  }
+
+  /* Status bar */
+  #statusbar {
+    grid-column: 1 / -1;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    font-size: 11px;
+    color: var(--text-dim);
+    gap: 16px;
+  }
+
+  /* Modal */
+  .modal-bg {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.6);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+  }
+  .modal-bg.show { display: flex; }
+  .modal {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    min-width: 320px;
+    max-width: 90vw;
+  }
+  .modal h3 { margin-bottom: 12px; font-size: 16px; }
+  .modal p { font-size: 13px; color: var(--text-dim); margin-bottom: 16px; line-height: 1.4; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+  /* Mobile adaptations */
+  @media (max-width: 800px) {
+    #app {
+      grid-template-columns: 48px 1fr;
+      grid-template-rows: 36px 1fr 160px 24px;
+    }
+    #sidebar {
+      grid-column: 1 / -1;
+      grid-row: 3;
+      border-left: none;
+      border-top: 1px solid var(--border);
+      max-height: 160px;
+      flex-direction: row;
+      overflow-x: auto;
+    }
+    .panel-section { min-width: 180px; border-bottom: none; border-right: 1px solid var(--border); }
+    #object-list { min-width: 140px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <div class="logo">CLAYVERSE</div>
+    <button class="top-btn" id="btn-new" title="New Project">New</button>
+    <button class="top-btn" id="btn-save" title="Save Project (JSON)">Save</button>
+    <button class="top-btn" id="btn-load" title="Load Project">Load</button>
+    <button class="top-btn" id="btn-export-obj" title="Export OBJ">Export OBJ</button>
+    <button class="top-btn" id="btn-export-stl" title="Export STL">Export STL</button>
+    <button class="top-btn" id="btn-screenshot" title="Screenshot">Image</button>
+    <div class="spacer"></div>
+    <button class="top-btn" id="btn-undo" title="Undo (Ctrl+Z)">↶ Undo</button>
+    <button class="top-btn" id="btn-redo" title="Redo (Ctrl+Y)">↷ Redo</button>
+    <span class="status-pill" id="poly-count">0 tris</span>
+  </div>
+
+  <div id="toolbar">
+    <button class="tool-btn active" data-tool="draw" title="Draw – add clay">
+      <span>✏️</span><span class="label">Draw</span>
+    </button>
+    <button class="tool-btn" data-tool="smooth" title="Smooth">
+      <span>🌊</span><span class="label">Smooth</span>
+    </button>
+    <button class="tool-btn" data-tool="grab" title="Grab / Pull">
+      <span>✊</span><span class="label">Grab</span>
+    </button>
+    <button class="tool-btn" data-tool="crease" title="Crease">
+      <span>🔪</span><span class="label">Crease</span>
+    </button>
+    <button class="tool-btn" data-tool="inflate" title="Inflate">
+      <span>💨</span><span class="label">Inflate</span>
+    </button>
+    <button class="tool-btn" data-tool="pinch" title="Pinch">
+      <span>🤏</span><span class="label">Pinch</span>
+    </button>
+    <button class="tool-btn" data-tool="flatten" title="Flatten">
+      <span>🫓</span><span class="label">Flatten</span>
+    </button>
+    <button class="tool-btn" data-tool="scrape" title="Scrape">
+      <span>🧹</span><span class="label">Scrape</span>
+    </button>
+    <button class="tool-btn" data-tool="claystrips" title="Clay Strips">
+      <span>📏</span><span class="label">Strips</span>
+    </button>
+    <div class="tool-sep"></div>
+    <button class="tool-btn" data-tool="move" title="Move selected object independently">
+      <span>↔️</span><span class="label">Move</span>
+    </button>
+    <button class="tool-btn" data-tool="navigate" title="Navigate only">
+      <span>🖱️</span><span class="label">Nav</span>
+    </button>
+  </div>
+
+  <div id="viewport-wrap">
+    <canvas id="viewport"></canvas>
+    <div id="viewport-overlay">Orbit: LMB · Pan: MMB / Shift+LMB · Zoom: Wheel · Sculpt: LMB</div>
+    <div id="brush-cursor"></div>
+  </div>
+
+  <div id="sidebar">
+    <div class="panel-section">
+      <div class="panel-title">Brush</div>
+      <div class="slider-row">
+        <label>Size</label>
+        <input type="range" id="brush-size" min="0.05" max="2.5" step="0.01" value="0.35">
+        <span class="slider-val" id="size-val">0.35</span>
+      </div>
+      <div class="slider-row">
+        <label>Strength</label>
+        <input type="range" id="brush-strength" min="0.01" max="1" step="0.01" value="0.35">
+        <span class="slider-val" id="str-val">0.35</span>
+      </div>
+      <div class="slider-row">
+        <label>Falloff</label>
+        <input type="range" id="brush-falloff" min="0.1" max="2" step="0.05" value="1.0">
+        <span class="slider-val" id="fall-val">1.00</span>
+      </div>
+      <div class="chk-row">
+        <input type="checkbox" id="sym-x"><label for="sym-x">Mirror X</label>
+      </div>
+      <div class="chk-row">
+        <input type="checkbox" id="sym-y"><label for="sym-y">Mirror Y</label>
+      </div>
+      <div class="chk-row">
+        <input type="checkbox" id="sym-z"><label for="sym-z">Mirror Z</label>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Add Object</div>
+      <div class="btn-row">
+        <button class="small-btn" data-add="sphere">Sphere</button>
+        <button class="small-btn" data-add="cube">Cube</button>
+        <button class="small-btn" data-add="cylinder">Cylinder</button>
+        <button class="small-btn" data-add="plane">Plane</button>
+        <button class="small-btn" data-add="torus">Torus</button>
+      </div>
+    </div>
+
+    <div class="panel-section" style="display:flex;flex-direction:column;min-height:110px;max-height:180px;">
+      <div class="panel-title">Layers</div>
+      <div class="btn-row" style="margin-bottom:6px;">
+        <button class="small-btn" id="btn-layer-add">+ Layer</button>
+        <button class="small-btn" id="btn-layer-merge" title="Merge this layer into the layer below">Merge Down</button>
+        <button class="small-btn" id="btn-layer-move">Move Object Here</button>
+      </div>
+      <div id="layer-list" style="overflow:auto;min-height:35px;"></div>
+    </div>
+
+    <div class="panel-section" style="flex:1;display:flex;flex-direction:column;min-height:0;">
+      <div class="panel-title">Objects</div>
+      <div class="btn-row" style="margin-bottom:6px;">
+        <button class="small-btn" id="btn-dup">Duplicate</button>
+        <button class="small-btn" id="btn-del">Delete</button>
+        <button class="small-btn" id="btn-merge">Merge</button>
+      </div>
+      <div id="object-list"></div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Material</div>
+      <div class="color-row">
+        <label style="font-size:12px;width:50px;">Color</label>
+        <input type="color" id="mat-color" value="#c4a484">
+      </div>
+      <div class="slider-row">
+        <label>Rough</label>
+        <input type="range" id="mat-rough" min="0" max="1" step="0.01" value="0.65">
+        <span class="slider-val" id="rough-val">0.65</span>
+      </div>
+      <div class="slider-row">
+        <label>Metal</label>
+        <input type="range" id="mat-metal" min="0" max="1" step="0.01" value="0.05">
+        <span class="slider-val" id="metal-val">0.05</span>
+      </div>
+      <div class="btn-row">
+        <button class="small-btn" data-preset="clay">Clay</button>
+        <button class="small-btn" data-preset="plastic">Plastic</button>
+        <button class="small-btn" data-preset="metal">Metal</button>
+        <button class="small-btn" data-preset="emissive">Glow</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Camera & Light</div>
+      <div class="btn-row">
+        <button class="small-btn" data-view="front">Front</button>
+        <button class="small-btn" data-view="back">Back</button>
+        <button class="small-btn" data-view="left">Left</button>
+        <button class="small-btn" data-view="right">Right</button>
+        <button class="small-btn" data-view="top">Top</button>
+        <button class="small-btn" data-view="bottom">Bottom</button>
+      </div>
+      <div class="btn-row" style="margin-top:6px;">
+        <button class="small-btn" id="btn-persp">Perspective</button>
+        <button class="small-btn" id="btn-ortho">Ortho</button>
+      </div>
+      <div class="color-row" style="margin-top:8px;">
+        <label style="font-size:12px;width:50px;">BG</label>
+        <input type="color" id="bg-color" value="#0a0c10">
+      </div>
+      <div class="slider-row">
+        <label>Light</label>
+        <input type="range" id="light-int" min="0.2" max="3" step="0.05" value="1.2">
+        <span class="slider-val" id="light-val">1.20</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="statusbar">
+    <span id="tool-status">Tool: Draw</span>
+    <span id="obj-status">Objects: 1</span>
+    <span id="hist-status">History: 0 / 0</span>
+    <span style="margin-left:auto;">CLAYVERSE · Real geometry sculpting</span>
+  </div>
+</div>
+
+<!-- Help modal -->
+<div class="modal-bg" id="help-modal">
+  <div class="modal">
+    <h3>CLAYVERSE Controls</h3>
+    <p>
+      <b>Sculpt:</b> Left-click + drag on the model.<br>
+      <b>Move object:</b> Choose Move, then drag an object to reposition it independently.<br>
+      <b>Orbit:</b> Left-click + drag in empty space (or while holding Alt).<br>
+      <b>Pan:</b> Middle mouse / Shift + Left drag.<br>
+      <b>Zoom:</b> Mouse wheel.<br>
+      <b>Touch:</b> 1 finger orbit, 2 finger pinch zoom + pan.<br>
+      <b>Undo / Redo:</b> Ctrl+Z / Ctrl+Y.<br><br>
+      Brushes modify actual indexed mesh vertices. Use Layers to organize objects; Merge Down combines a layer into the one below while keeping its objects separate.
+    </p>
+    <div class="modal-actions">
+      <button class="top-btn" id="help-close">Got it</button>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ─────────────────────────────────────────────
+// Globals & State
+// ─────────────────────────────────────────────
+const canvas = document.getElementById('viewport');
+const wrap = document.getElementById('viewport-wrap');
+const brushCursor = document.getElementById('brush-cursor');
+
+let renderer, scene, camera, controls, raycaster, pointer;
+let keyLight, fillLight, rimLight, ambLight;
+let objects = [];          // independently selectable meshes
+let layers = [{ id: 1, name: 'Layer 1', visible: true, locked: false }];
+let selectedLayerId = 1;
+let nextLayerId = 2;
+let selectedId = null;
+let nextId = 1;
+let currentTool = 'draw';
+let isSculpting = false;
+let isOrbiting = false;
+let lastPointer = new THREE.Vector2();
+let brushSize = 0.35;
+let brushStrength = 0.35;
+let brushFalloff = 1.0;
+let symX = false, symY = false, symZ = false;
+let history = [];
+let historyIndex = -1;
+const MAX_HISTORY = 40;
+let pressure = 1.0;
+
+// ─────────────────────────────────────────────
+// Init
+// ─────────────────────────────────────────────
+function init() {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0a0c10);
+
+  camera = new THREE.PerspectiveCamera(45, wrap.clientWidth / wrap.clientHeight, 0.05, 200);
+  camera.position.set(2.8, 1.8, 3.4);
+
+  controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.screenSpacePanning = true;
+  controls.minDistance = 0.4;
+  controls.maxDistance = 40;
+  controls.mouseButtons = {
+    LEFT: THREE.MOUSE.ROTATE,
+    MIDDLE: THREE.MOUSE.DOLLY,
+    RIGHT: THREE.MOUSE.PAN
+  };
+
+  // Lighting
+  ambLight = new THREE.AmbientLight(0x404050, 0.45);
+  scene.add(ambLight);
+  keyLight = new THREE.DirectionalLight(0xfff5e8, 1.25);
+  keyLight.position.set(4, 6, 3);
+  scene.add(keyLight);
+  fillLight = new THREE.DirectionalLight(0xb0c4ff, 0.45);
+  fillLight.position.set(-3, 2, -2);
+  scene.add(fillLight);
+  rimLight = new THREE.DirectionalLight(0xffe0c0, 0.35);
+  rimLight.position.set(0, 3, -5);
+  scene.add(rimLight);
+
+  // Ground grid (subtle)
+  const grid = new THREE.GridHelper(10, 20, 0x2a2e38, 0x1c1f28);
+  grid.position.y = -1.2;
+  scene.add(grid);
+
+  raycaster = new THREE.Raycaster();
+  pointer = new THREE.Vector2();
+
+  // Default sphere
+  addObject('sphere');
+
+  setupUI();
+  setupEvents();
+  pushHistory(); // initial state
+  animate();
+  updateLayerList();
+  updateObjectList();
+  updateStatus();
+}
+
+// ─────────────────────────────────────────────
+// Geometry helpers
+// ─────────────────────────────────────────────
+function createGeometry(type) {
+  let geo;
+  switch (type) {
+    case 'sphere':
+      geo = new THREE.SphereGeometry(1, 64, 48);
+      break;
+    case 'cube':
+      geo = new THREE.BoxGeometry(1.6, 1.6, 1.6, 24, 24, 24);
+      break;
+    case 'cylinder':
+      geo = new THREE.CylinderGeometry(0.7, 0.7, 1.6, 48, 24);
+      break;
+    case 'plane':
+      geo = new THREE.PlaneGeometry(2.5, 2.5, 48, 48);
+      geo.rotateX(-Math.PI / 2);
+      break;
+    case 'torus':
+      geo = new THREE.TorusGeometry(0.9, 0.35, 32, 64);
+      break;
+    default:
+      geo = new THREE.SphereGeometry(1, 64, 48);
+  }
+  // Keep indexed geometry: duplicated triangle vertices were creating visible
+  // cracks when only one copy of a surface vertex was sculpted.
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function createMaterial() {
+  return new THREE.MeshStandardMaterial({
+    color: 0xc4a484,
+    roughness: 0.65,
+    metalness: 0.05,
+    flatShading: false,
+    side: THREE.DoubleSide
+  });
+}
+
+function addObject(type, name) {
+  const geo = createGeometry(type);
+  const mat = createMaterial();
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  // Offset new objects slightly so they don't overlap perfectly
+  const offset = (objects.length) * 0.15;
+  mesh.position.set(offset, 0, offset * 0.5);
+  scene.add(mesh);
+
+  const id = nextId++;
+  const obj = {
+    id,
+    name: name || `${type.charAt(0).toUpperCase() + type.slice(1)} ${id}`,
+    mesh,
+    visible: true,
+    locked: false,
+    type,
+    layerId: selectedLayerId
+  };
+  objects.push(obj);
+  selectedId = id;
+  updateObjectList();
+  updateStatus();
+  pushHistory();
+  return obj;
+}
+
+function getSelected() {
+  return objects.find(o => o.id === selectedId) || null;
+}
+function getLayer(id) { return layers.find(l => l.id === id) || layers[0]; }
+function layerAllows(o) { const l = getLayer(o.layerId); return !!l && l.visible && !l.locked; }
+function refreshLayerVisibility() {
+  objects.forEach(o => { const l = getLayer(o.layerId); o.mesh.visible = !!o.visible && !!l && l.visible; });
+}
+function addLayer() {
+  const layer = { id: nextLayerId++, name: `Layer ${layers.length + 1}`, visible: true, locked: false };
+  layers.push(layer); selectedLayerId = layer.id; updateLayerList(); pushHistory();
+}
+function mergeLayerDown() {
+  const index = layers.findIndex(l => l.id === selectedLayerId);
+  if (index <= 0) { alert('There is no layer below this one.'); return; }
+  const source = layers[index], target = layers[index - 1];
+  objects.forEach(o => { if (o.layerId === source.id) o.layerId = target.id; });
+  layers.splice(index, 1); selectedLayerId = target.id;
+  refreshLayerVisibility(); updateLayerList(); updateObjectList(); pushHistory();
+}
+
+function getSelectedMeshes() {
+  return objects.filter(o => o.visible && !o.locked).map(o => o.mesh);
+}
+
+// ─────────────────────────────────────────────
+// Sculpting core
+// ─────────────────────────────────────────────
+const _v = new THREE.Vector3();
+const _n = new THREE.Vector3();
+const _tmp = new THREE.Vector3();
+const _center = new THREE.Vector3();
+const _dir = new THREE.Vector3();
+
+function falloff(d, radius, power) {
+  if (d >= radius) return 0;
+  const t = 1 - d / radius;
+  return Math.pow(t, power);
+}
+
+function sculptStroke(intersect, deltaMove) {
+  const obj = getSelected();
+  if (!obj || obj.locked || !obj.visible || !layerAllows(obj)) return;
+  const mesh = obj.mesh, geo = mesh.geometry;
+  const pos = geo.attributes.position, normal = geo.attributes.normal;
+  if (!pos || !normal) return;
+  mesh.updateMatrixWorld(true);
+  const invMatrix = mesh.matrixWorld.clone().invert();
+  const hitLocal = intersect.point.clone().applyMatrix4(invMatrix);
+  const radius = Math.max(0.01, brushSize);
+  const strength = brushStrength * pressure * 0.15;
+  const centers = [hitLocal.clone()];
+  if (symX) centers.push(hitLocal.clone().setX(-hitLocal.x));
+  if (symY) centers.push(hitLocal.clone().setY(-hitLocal.y));
+  if (symZ) centers.push(hitLocal.clone().setZ(-hitLocal.z));
+  if (symX && symY) centers.push(hitLocal.clone().setX(-hitLocal.x).setY(-hitLocal.y));
+  if (symX && symZ) centers.push(hitLocal.clone().setX(-hitLocal.x).setZ(-hitLocal.z));
+  if (symY && symZ) centers.push(hitLocal.clone().setY(-hitLocal.y).setZ(-hitLocal.z));
+  if (symX && symY && symZ) centers.push(hitLocal.clone().setX(-hitLocal.x).setY(-hitLocal.y).setZ(-hitLocal.z));
+
+  // Build indexed-vertex adjacency for genuine local smoothing.
+  let adjacency = null;
+  if (currentTool === 'smooth') {
+    adjacency = Array.from({ length: pos.count }, () => []);
+    const index = geo.index;
+    if (index) {
+      for (let i = 0; i < index.count; i += 3) {
+        const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2);
+        adjacency[a].push(b, c); adjacency[b].push(a, c); adjacency[c].push(a, b);
+      }
+    }
+  }
+  const original = currentTool === 'smooth' ? pos.array.slice() : null;
+  const moveLocal = new THREE.Vector3();
+  if (currentTool === 'grab' && deltaMove) {
+    const camRight = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+    const camUp = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+    const localRight = camRight.transformDirection(invMatrix);
+    const localUp = camUp.transformDirection(invMatrix);
+    moveLocal.copy(localRight.multiplyScalar(deltaMove.x * 0.006)
+      .add(localUp.multiplyScalar(-deltaMove.y * 0.006)));
+  }
+
+  for (const center of centers) {
+    for (let i = 0; i < pos.count; i++) {
+      _v.fromBufferAttribute(pos, i);
+      const dist = _v.distanceTo(center);
+      if (dist >= radius) continue;
+      const w = falloff(dist, radius, brushFalloff) * strength;
+      _n.fromBufferAttribute(normal, i).normalize();
+      if (currentTool === 'draw' || currentTool === 'claystrips') {
+        const amount = currentTool === 'claystrips' ? w * 0.75 : w;
+        _v.addScaledVector(_n, amount);
+      } else if (currentTool === 'smooth') {
+        const neighbors = adjacency[i];
+        if (neighbors && neighbors.length) {
+          const avg = new THREE.Vector3();
+          for (const ni of neighbors) avg.add(new THREE.Vector3(original[ni * 3], original[ni * 3 + 1], original[ni * 3 + 2]));
+          avg.multiplyScalar(1 / neighbors.length);
+          const old = new THREE.Vector3(original[i * 3], original[i * 3 + 1], original[i * 3 + 2]);
+          _v.copy(old).lerp(avg, Math.min(0.5, w * 1.8));
+        }
+      } else if (currentTool === 'grab') {
+        if (deltaMove) _v.addScaledVector(moveLocal, falloff(dist, radius, brushFalloff) * 2.5);
+      } else if (currentTool === 'crease') {
+        _v.addScaledVector(_n, -w * 1.2);
+        _tmp.copy(center).sub(_v); _v.addScaledVector(_tmp, w * 0.3);
+      } else if (currentTool === 'inflate') {
+        _v.addScaledVector(_n, w * 1.4);
+      } else if (currentTool === 'pinch') {
+        _tmp.copy(center).sub(_v); _v.addScaledVector(_tmp, w * 1.5);
+      } else if (currentTool === 'flatten' || currentTool === 'scrape') {
+        const planeN = intersect.face ? intersect.face.normal.clone().transformDirection(mesh.matrixWorld).normalize() : _n.clone();
+        const localN = planeN.transformDirection(invMatrix).normalize();
+        const distToPlane = center.clone().sub(_v).dot(localN);
+        if (currentTool === 'scrape' && distToPlane < 0) continue;
+        _v.addScaledVector(localN, distToPlane * w * 1.8);
+      }
+      pos.setXYZ(i, _v.x, _v.y, _v.z);
+    }
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+}
+
+// ─────────────────────────────────────────────
+// History (undo / redo)
+// ─────────────────────────────────────────────
+function serializeState() {
+  return {
+    objects: objects.map(o => {
+      const pos = o.mesh.geometry.attributes.position;
+      return { id:o.id, name:o.name, type:o.type, visible:o.visible, locked:o.locked,
+        layerId:o.layerId, position:o.mesh.position.toArray(), rotation:o.mesh.rotation.toArray(),
+        scale:o.mesh.scale.toArray(), color:o.mesh.material.color.getHex(),
+        roughness:o.mesh.material.roughness, metalness:o.mesh.material.metalness,
+        positions:Array.from(pos.array) };
+    }),
+    layers: layers.map(l => ({...l})), selectedId, selectedLayerId, nextId, nextLayerId
+  };
+}
+function applyState(snapshot) {
+  const state = Array.isArray(snapshot) ? { objects:snapshot } : snapshot;
+  objects.forEach(o => scene.remove(o.mesh)); objects = [];
+  layers = (state.layers && state.layers.length) ? state.layers.map(l => ({...l})) : [{id:1,name:'Layer 1',visible:true,locked:false}];
+  selectedLayerId = state.selectedLayerId || layers[0].id;
+  state.objects.forEach(s => {
+    const geo = createGeometry(s.type || 'sphere');
+    const attr = geo.attributes.position;
+    if (attr.count * 3 === s.positions.length) { attr.array.set(s.positions); attr.needsUpdate=true; geo.computeVertexNormals(); geo.computeBoundingSphere(); }
+    const mat=createMaterial(); mat.color.setHex(s.color); mat.roughness=s.roughness; mat.metalness=s.metalness;
+    const mesh=new THREE.Mesh(geo,mat); mesh.position.fromArray(s.position || [0,0,0]);
+    if (s.rotation) mesh.rotation.fromArray(s.rotation); if (s.scale) mesh.scale.fromArray(s.scale);
+    scene.add(mesh);
+    objects.push({id:s.id,name:s.name,mesh,visible:s.visible !== false,locked:!!s.locked,type:s.type,layerId:s.layerId || layers[0].id});
+  });
+  selectedId = state.selectedId && objects.some(o=>o.id===state.selectedId) ? state.selectedId : (objects[0]?.id ?? null);
+  nextId = Math.max(state.nextId || 1, ...objects.map(o=>o.id+1), 1);
+  nextLayerId = Math.max(state.nextLayerId || 1, ...layers.map(l=>l.id+1), 1);
+  refreshLayerVisibility(); updateLayerList(); updateObjectList(); updateStatus();
+}
+
+function pushHistory() {
+  // Truncate forward history
+  if (historyIndex < history.length - 1) {
+    history = history.slice(0, historyIndex + 1);
+  }
+  history.push(serializeState());
+  if (history.length > MAX_HISTORY) {
+    history.shift();
+  } else {
+    historyIndex++;
+  }
+  updateStatus();
+}
+
+function undo() {
+  if (historyIndex <= 0) return;
+  historyIndex--;
+  applyState(history[historyIndex]);
+  updateStatus();
+}
+
+function redo() {
+  if (historyIndex >= history.length - 1) return;
+  historyIndex++;
+  applyState(history[historyIndex]);
+  updateStatus();
+}
+
+// ─────────────────────────────────────────────
+// Raycasting & input
+// ─────────────────────────────────────────────
+function updatePointer(e) {
+  const rect = canvas.getBoundingClientRect();
+  pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+}
+
+function getIntersect() {
+  raycaster.setFromCamera(pointer, camera);
+  const meshes = objects.filter(o => o.visible).map(o => o.mesh);
+  const hits = raycaster.intersectObjects(meshes, false);
+  return hits.length ? hits[0] : null;
+}
+
+function showBrushCursor(e, hit) {
+  if (!hit || currentTool === 'navigate' || currentTool === 'move') {
+    brushCursor.style.display = 'none';
+    return;
+  }
+  const rect = canvas.getBoundingClientRect();
+  // Approximate screen radius from world size
+  const dist = camera.position.distanceTo(controls.target);
+  const worldSize = brushSize * 2;
+  const screenSize = camera.isPerspectiveCamera ? (worldSize / dist) * (rect.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)))) : (worldSize / (camera.top - camera.bottom)) * rect.height;
+  brushCursor.style.display = 'block';
+  brushCursor.style.width = screenSize + 'px';
+  brushCursor.style.height = screenSize + 'px';
+  brushCursor.style.left = (e.clientX - rect.left) + 'px';
+  brushCursor.style.top = (e.clientY - rect.top) + 'px';
+}
+
+// ─────────────────────────────────────────────
+// Events
+// ─────────────────────────────────────────────
+function setupEvents() {
+  let sculpting=false, moving=false, lastX=0, lastY=0, pointerId=null;
+  let movePlane=null, moveStart=null, objectStart=null;
+  canvas.addEventListener('pointerdown', e => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    updatePointer(e); const hit=getIntersect(); lastX=e.clientX; lastY=e.clientY;
+    if (currentTool === 'move' && hit && !e.altKey && !e.shiftKey) {
+      const target=objects.find(o=>o.mesh===hit.object);
+      if (!target || target.locked || !layerAllows(target)) return;
+      selectedId=target.id; updateObjectList();
+      moving=true; pointerId=e.pointerId; controls.enabled=false;
+      movePlane=new THREE.Plane().setFromNormalAndCoplanarPoint(new THREE.Vector3().subVectors(camera.position,controls.target).normalize(),hit.point.clone());
+      moveStart=hit.point.clone(); objectStart=target.mesh.position.clone();
+      canvas.setPointerCapture(e.pointerId); e.preventDefault(); return;
+    }
+    if (currentTool !== 'navigate' && currentTool !== 'move' && hit && !e.altKey && !e.shiftKey) {
+      const hitObj=objects.find(o=>o.mesh===hit.object);
+      if (!hitObj || hitObj.locked || !layerAllows(hitObj)) return;
+      selectedId=hitObj.id; updateObjectList();
+      sculpting=true; isSculpting=true; controls.enabled=false; pointerId=e.pointerId;
+      canvas.setPointerCapture(e.pointerId); pressure=e.pressure>0?e.pressure:1; sculptStroke(hit,null); e.preventDefault();
+    }
+  });
+  canvas.addEventListener('pointermove', e => {
+    updatePointer(e); const hit=getIntersect(); showBrushCursor(e,hit);
+    if (moving && e.pointerId===pointerId) {
+      const ray=new THREE.Raycaster(); ray.setFromCamera(pointer,camera);
+      const point=new THREE.Vector3();
+      if (ray.ray.intersectPlane(movePlane,point)) {
+        const obj=getSelected(); if (obj) obj.mesh.position.copy(objectStart).add(point.sub(moveStart));
+      }
+      lastX=e.clientX; lastY=e.clientY; return;
+    }
+    if (sculpting && e.pointerId===pointerId) {
+      pressure=e.pressure>0?e.pressure:1;
+      if (hit && currentTool==='grab') sculptStroke(hit,{x:e.clientX-lastX,y:e.clientY-lastY});
+      else if (hit) sculptStroke(hit,null);
+      lastX=e.clientX; lastY=e.clientY;
+    }
+  });
+  function endPointer(e) {
+    if (sculpting || moving) {
+      const wasSculpting=sculpting, wasMoving=moving;
+      sculpting=false; moving=false; isSculpting=false; controls.enabled=true;
+      if (pointerId!==null) { try { canvas.releasePointerCapture(pointerId); } catch(_){} }
+      if (wasSculpting || wasMoving) pushHistory();
+      pointerId=null; movePlane=null;
+    }
+    isOrbiting=false;
+  }
+  canvas.addEventListener('pointerup',endPointer); canvas.addEventListener('pointercancel',endPointer);
+  canvas.addEventListener('pointerleave',()=>{brushCursor.style.display='none';});
+  window.addEventListener('keydown',e=>{
+    if (e.ctrlKey||e.metaKey) { if(e.key==='z'){e.preventDefault();undo();} if(e.key==='y'){e.preventDefault();redo();} if(e.key==='s'){e.preventDefault();saveProject();} }
+    const keys={'1':'draw','2':'smooth','3':'grab','4':'crease','5':'inflate','6':'pinch','7':'flatten','8':'scrape','9':'claystrips','0':'move'};
+    if(keys[e.key]) setTool(keys[e.key]);
+  });
+  window.addEventListener('resize',onResize);
+  canvas.addEventListener('contextmenu',e=>e.preventDefault());
+}
+
+function onResize() {
+  const w = Math.max(1, wrap.clientWidth), h = Math.max(1, wrap.clientHeight);
+  if (camera.isPerspectiveCamera) {
+    camera.aspect = w / h;
+  } else if (camera.isOrthographicCamera) {
+    const centerY = (camera.top + camera.bottom) / 2;
+    const halfHeight = (camera.top - camera.bottom) / 2;
+    const halfWidth = halfHeight * (w / h);
+    camera.left = -halfWidth; camera.right = halfWidth;
+    camera.top = centerY + halfHeight; camera.bottom = centerY - halfHeight;
+  }
+  camera.updateProjectionMatrix(); renderer.setSize(w, h);
+}
+
+// ─────────────────────────────────────────────
+// UI wiring
+// ─────────────────────────────────────────────
+function setTool(name) {
+  currentTool = name;
+  document.querySelectorAll('.tool-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.tool === name);
+  });
+  document.getElementById('tool-status').textContent = 'Tool: ' + name.charAt(0).toUpperCase() + name.slice(1);
+  // When navigating, keep controls fully enabled
+  controls.enabled = true;
+}
+
+function setupUI() {
+  // Tools
+  document.querySelectorAll('.tool-btn').forEach(btn => {
+    btn.addEventListener('click', () => setTool(btn.dataset.tool));
+  });
+
+  // Brush sliders
+  const sizeEl = document.getElementById('brush-size');
+  const strEl = document.getElementById('brush-strength');
+  const fallEl = document.getElementById('brush-falloff');
+  sizeEl.addEventListener('input', () => {
+    brushSize = parseFloat(sizeEl.value);
+    document.getElementById('size-val').textContent = brushSize.toFixed(2);
+  });
+  strEl.addEventListener('input', () => {
+    brushStrength = parseFloat(strEl.value);
+    document.getElementById('str-val').textContent = brushStrength.toFixed(2);
+  });
+  fallEl.addEventListener('input', () => {
+    brushFalloff = parseFloat(fallEl.value);
+    document.getElementById('fall-val').textContent = brushFalloff.toFixed(2);
+  });
+
+  // Symmetry
+  document.getElementById('sym-x').addEventListener('change', e => symX = e.target.checked);
+  document.getElementById('sym-y').addEventListener('change', e => symY = e.target.checked);
+  document.getElementById('sym-z').addEventListener('change', e => symZ = e.target.checked);
+
+  // Add objects
+  document.querySelectorAll('[data-add]').forEach(btn => {
+    btn.addEventListener('click', () => addObject(btn.dataset.add));
+  });
+
+  document.getElementById('btn-layer-add').addEventListener('click', addLayer);
+  document.getElementById('btn-layer-merge').addEventListener('click', mergeLayerDown);
+  document.getElementById('btn-layer-move').addEventListener('click', () => {
+    const o=getSelected(); if(!o) return; o.layerId=selectedLayerId; refreshLayerVisibility(); updateObjectList(); pushHistory();
+  });
+
+  // Object actions
+  document.getElementById('btn-dup').addEventListener('click', () => {
+    const o = getSelected();
+    if (!o) return;
+    const clone = addObject(o.type, o.name + ' copy');
+    // Copy geometry positions
+    const src = o.mesh.geometry.attributes.position.array;
+    const dst = clone.mesh.geometry.attributes.position;
+    if (dst.count * 3 === src.length) {
+      dst.array.set(src);
+      dst.needsUpdate = true;
+      clone.mesh.geometry.computeVertexNormals();
+    }
+    clone.mesh.position.copy(o.mesh.position).add(new THREE.Vector3(0.3, 0, 0.3));
+    clone.mesh.material.color.copy(o.mesh.material.color);
+    clone.mesh.material.roughness = o.mesh.material.roughness;
+    clone.mesh.material.metalness = o.mesh.material.metalness;
+    pushHistory();
+  });
+
+  document.getElementById('btn-del').addEventListener('click', () => {
+    const o = getSelected();
+    if (!o || objects.length <= 1) return;
+    scene.remove(o.mesh);
+    objects = objects.filter(x => x.id !== o.id);
+    selectedId = objects[0]?.id || null;
+    updateObjectList();
+    pushHistory();
+  });
+
+  document.getElementById('btn-merge').addEventListener('click', () => {
+    alert('To combine layer contents, select a layer and use Merge Down in the Layers panel. Objects remain independently editable inside a layer.');
+  });
+
+  // Material
+  document.getElementById('mat-color').addEventListener('input', e => {
+    const o = getSelected();
+    if (o) o.mesh.material.color.set(e.target.value);
+  });
+  document.getElementById('mat-rough').addEventListener('input', e => {
+    const v = parseFloat(e.target.value);
+    document.getElementById('rough-val').textContent = v.toFixed(2);
+    const o = getSelected();
+    if (o) o.mesh.material.roughness = v;
+  });
+  document.getElementById('mat-metal').addEventListener('input', e => {
+    const v = parseFloat(e.target.value);
+    document.getElementById('metal-val').textContent = v.toFixed(2);
+    const o = getSelected();
+    if (o) o.mesh.material.metalness = v;
+  });
+  document.querySelectorAll('[data-preset]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const o = getSelected();
+      if (!o) return;
+      const m = o.mesh.material;
+      switch (btn.dataset.preset) {
+        case 'clay':
+          m.color.set(0xc4a484); m.roughness = 0.7; m.metalness = 0.0; m.emissive?.set(0);
+          break;
+        case 'plastic':
+          m.color.set(0x4a90d9); m.roughness = 0.3; m.metalness = 0.1;
+          break;
+        case 'metal':
+          m.color.set(0xb0b8c0); m.roughness = 0.25; m.metalness = 0.9;
+          break;
+        case 'emissive':
+          m.color.set(0xffaa44); m.roughness = 0.4; m.metalness = 0.2;
+          if (!m.emissive) m.emissive = new THREE.Color();
+          m.emissive.set(0x331100);
+          break;
+      }
+      document.getElementById('mat-color').value = '#' + m.color.getHexString();
+      document.getElementById('mat-rough').value = m.roughness;
+      document.getElementById('mat-metal').value = m.metalness;
+      document.getElementById('rough-val').textContent = m.roughness.toFixed(2);
+      document.getElementById('metal-val').textContent = m.metalness.toFixed(2);
+    });
+  });
+
+  // Views
+  document.querySelectorAll('[data-view]').forEach(btn => {
+    btn.addEventListener('click', () => setView(btn.dataset.view));
+  });
+  document.getElementById('btn-persp').addEventListener('click', () => {
+    const aspect = camera.aspect;
+    const pos = camera.position.clone();
+    const tgt = controls.target.clone();
+    camera = new THREE.PerspectiveCamera(45, aspect, 0.05, 200);
+    camera.position.copy(pos);
+    controls.object = camera;
+    controls.target.copy(tgt);
+    controls.update();
+  });
+  document.getElementById('btn-ortho').addEventListener('click', () => {
+    const aspect = camera.aspect;
+    const pos = camera.position.clone();
+    const tgt = controls.target.clone();
+    const dist = pos.distanceTo(tgt);
+    const frustum = dist * 0.5;
+    camera = new THREE.OrthographicCamera(-frustum * aspect, frustum * aspect, frustum, -frustum, 0.05, 200);
+    camera.position.copy(pos);
+    controls.object = camera;
+    controls.target.copy(tgt);
+    controls.update();
+  });
+
+  // Background & light
+  document.getElementById('bg-color').addEventListener('input', e => {
+    scene.background.set(e.target.value);
+  });
+  document.getElementById('light-int').addEventListener('input', e => {
+    const v = parseFloat(e.target.value);
+    document.getElementById('light-val').textContent = v.toFixed(2);
+    keyLight.intensity = v;
+  });
+
+  // Top bar
+  document.getElementById('btn-undo').addEventListener('click', undo);
+  document.getElementById('btn-redo').addEventListener('click', redo);
+  document.getElementById('btn-new').addEventListener('click', () => {
+    if (confirm('Clear the scene and start a new project?')) {
+      objects.forEach(o => scene.remove(o.mesh));
+      objects = []; layers = [{id:1,name:'Layer 1',visible:true,locked:false}];
+      selectedLayerId = 1; nextLayerId = 2;
+      nextId = 1;
+      history = [];
+      historyIndex = -1;
+      addObject('sphere');
+    }
+  });
+  document.getElementById('btn-save').addEventListener('click', saveProject);
+  document.getElementById('btn-load').addEventListener('click', loadProject);
+  document.getElementById('btn-export-obj').addEventListener('click', exportOBJ);
+  document.getElementById('btn-export-stl').addEventListener('click', exportSTL);
+  document.getElementById('btn-screenshot').addEventListener('click', () => {
+    const data = renderer.domElement.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = data;
+    a.download = 'clayverse-screenshot.png';
+    a.click();
+  });
+
+  // Help
+  document.getElementById('help-close').addEventListener('click', () => {
+    document.getElementById('help-modal').classList.remove('show');
+  });
+  // Show help once
+  setTimeout(() => document.getElementById('help-modal').classList.add('show'), 600);
+}
+
+function setView(name) {
+  const dist = camera.position.distanceTo(controls.target);
+  const t = controls.target.clone();
+  switch (name) {
+    case 'front':  camera.position.set(t.x, t.y, t.z + dist); break;
+    case 'back':   camera.position.set(t.x, t.y, t.z - dist); break;
+    case 'left':   camera.position.set(t.x - dist, t.y, t.z); break;
+    case 'right':  camera.position.set(t.x + dist, t.y, t.z); break;
+    case 'top':    camera.position.set(t.x, t.y + dist, t.z); break;
+    case 'bottom': camera.position.set(t.x, t.y - dist, t.z); break;
+  }
+  camera.lookAt(t);
+  controls.update();
+}
+
+function updateLayerList() {
+  const list=document.getElementById('layer-list'); if(!list) return; list.innerHTML='';
+  layers.forEach(layer=>{
+    const row=document.createElement('div'); row.className='obj-item'+(layer.id===selectedLayerId?' selected':'');
+    row.innerHTML=`<span class="vis" title="Toggle layer visibility">${layer.visible?'👁':'💤'}</span><span class="lock" title="Lock layer">${layer.locked?'🔒':'🔓'}</span><span class="name"></span>`;
+    row.querySelector('.name').textContent=layer.name;
+    row.querySelector('.vis').addEventListener('click',e=>{e.stopPropagation();layer.visible=!layer.visible;refreshLayerVisibility();updateLayerList();pushHistory();});
+    row.querySelector('.lock').addEventListener('click',e=>{e.stopPropagation();layer.locked=!layer.locked;updateLayerList();pushHistory();});
+    row.querySelector('.name').addEventListener('dblclick',e=>{e.stopPropagation();const n=prompt('Rename layer:',layer.name);if(n&&n.trim()){layer.name=n.trim();updateLayerList();pushHistory();}});
+    row.addEventListener('click',()=>{selectedLayerId=layer.id;const candidate=objects.find(o=>o.layerId===layer.id);if(candidate)selectedId=candidate.id;updateLayerList();updateObjectList();});
+    list.appendChild(row);
+  });
+}
+
+function updateObjectList() {
+  const list = document.getElementById('object-list');
+  list.innerHTML = '';
+  objects.forEach(o => {
+    const div = document.createElement('div');
+    div.className = 'obj-item' + (o.id === selectedId ? ' selected' : '');
+    div.innerHTML = `
+      <span class="vis" title="Visibility">${o.visible ? '👁' : '💤'}</span>
+      <span class="lock" title="Lock">${o.locked ? '🔒' : '🔓'}</span>
+      <span class="name">${o.name}</span>
+    `;
+    div.querySelector('.vis').addEventListener('click', (e) => {
+      e.stopPropagation();
+      o.visible = !o.visible;
+      refreshLayerVisibility();
+      updateObjectList(); pushHistory();
+    });
+    div.querySelector('.lock').addEventListener('click', (e) => {
+      e.stopPropagation();
+      o.locked = !o.locked;
+      updateObjectList(); pushHistory();
+    });
+    div.querySelector('.name').addEventListener('dblclick', (e) => {
+      e.stopPropagation();
+      const input = document.createElement('input');
+      input.className = 'rename';
+      input.value = o.name;
+      const nameSpan = div.querySelector('.name');
+      nameSpan.replaceWith(input);
+      input.focus();
+      input.select();
+      const finish = () => {
+        o.name = input.value || o.name;
+        updateObjectList();
+      };
+      input.addEventListener('blur', finish);
+      input.addEventListener('keydown', ev => { if (ev.key === 'Enter') finish(); });
+    });
+    div.addEventListener('click', () => {
+      selectedId = o.id; selectedLayerId = o.layerId; updateLayerList();
+      updateObjectList();
+      // Sync material UI
+      document.getElementById('mat-color').value = '#' + o.mesh.material.color.getHexString();
+      document.getElementById('mat-rough').value = o.mesh.material.roughness;
+      document.getElementById('mat-metal').value = o.mesh.material.metalness;
+      document.getElementById('rough-val').textContent = o.mesh.material.roughness.toFixed(2);
+      document.getElementById('metal-val').textContent = o.mesh.material.metalness.toFixed(2);
+    });
+    list.appendChild(div);
+  });
+  document.getElementById('obj-status').textContent = 'Objects: ' + objects.length;
+}
+
+function updateStatus() {
+  let tris = 0;
+  objects.forEach(o => {
+    const pos = o.mesh.geometry.attributes.position;
+    if (pos) tris += pos.count / 3;
+  });
+  document.getElementById('poly-count').textContent = Math.round(tris).toLocaleString() + ' tris';
+  document.getElementById('hist-status').textContent = `History: ${historyIndex + 1} / ${history.length}`;
+}
+
+// ─────────────────────────────────────────────
+// Save / Load / Export
+// ─────────────────────────────────────────────
+function saveProject() {
+  const data = {
+    version: 1,
+    ...serializeState(),
+    camera: {
+      position: camera.position.toArray(),
+      target: controls.target.toArray()
+    }
+  };
+  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'clayverse-project.json';
+  a.click();
+}
+
+function loadProject() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json';
+  input.onchange = () => {
+    const file = input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(reader.result);
+        applyState(data.objects ? data : data);
+        history = [serializeState()];
+        historyIndex = 0;
+        if (data.camera) {
+          camera.position.fromArray(data.camera.position);
+          controls.target.fromArray(data.camera.target);
+          controls.update();
+        }
+        updateStatus();
+      } catch (err) {
+        alert('Failed to load project: ' + err.message);
+      }
+    };
+    reader.readAsText(file);
+  };
+  input.click();
+}
+
+function exportOBJ() {
+  let objStr = '# CLAYVERSE OBJ export\n';
+  let vOffset = 1;
+  objects.forEach((o, oi) => {
+    if (!o.visible) return;
+    objStr += `o ${o.name.replace(/\s/g, '_')}\n`;
+    const pos = o.mesh.geometry.attributes.position;
+    const nor = o.mesh.geometry.attributes.normal;
+    const matrix = o.mesh.matrixWorld;
+    for (let i = 0; i < pos.count; i++) {
+      _v.fromBufferAttribute(pos, i).applyMatrix4(matrix);
+      objStr += `v ${_v.x.toFixed(5)} ${_v.y.toFixed(5)} ${_v.z.toFixed(5)}\n`;
+    }
+    if (nor) {
+      for (let i = 0; i < nor.count; i++) {
+        _n.fromBufferAttribute(nor, i).transformDirection(matrix).normalize();
+        objStr += `vn ${_n.x.toFixed(5)} ${_n.y.toFixed(5)} ${_n.z.toFixed(5)}\n`;
+      }
+    }
+    // Faces (non-indexed triangles)
+    for (let i = 0; i < pos.count; i += 3) {
+      const a = vOffset + i;
+      const b = vOffset + i + 1;
+      const c = vOffset + i + 2;
+      objStr += `f ${a}//${a} ${b}//${b} ${c}//${c}\n`;
+    }
+    vOffset += pos.count;
+  });
+  const blob = new Blob([objStr], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'clayverse.obj';
+  a.click();
+}
+
+function exportSTL() {
+  // Binary STL
+  let totalTris = 0;
+  objects.forEach(o => {
+    if (o.visible) totalTris += o.mesh.geometry.attributes.position.count / 3;
+  });
+  const buffer = new ArrayBuffer(84 + totalTris * 50);
+  const view = new DataView(buffer);
+  // Header
+  const header = 'CLAYVERSE STL export';
+  for (let i = 0; i < 80; i++) view.setUint8(i, header.charCodeAt(i) || 0);
+  view.setUint32(80, totalTris, true);
+  let offset = 84;
+  objects.forEach(o => {
+    if (!o.visible) return;
+    const pos = o.mesh.geometry.attributes.position;
+    const matrix = o.mesh.matrixWorld;
+    for (let i = 0; i < pos.count; i += 3) {
+      const a = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(matrix);
+      const b = new THREE.Vector3().fromBufferAttribute(pos, i + 1).applyMatrix4(matrix);
+      const c = new THREE.Vector3().fromBufferAttribute(pos, i + 2).applyMatrix4(matrix);
+      const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).normalize();
+      view.setFloat32(offset, n.x, true); offset += 4;
+      view.setFloat32(offset, n.y, true); offset += 4;
+      view.setFloat32(offset, n.z, true); offset += 4;
+      [a, b, c].forEach(v => {
+        view.setFloat32(offset, v.x, true); offset += 4;
+        view.setFloat32(offset, v.y, true); offset += 4;
+        view.setFloat32(offset, v.z, true); offset += 4;
+      });
+      view.setUint16(offset, 0, true); offset += 2;
+    }
+  });
+  const blob = new Blob([buffer], { type: 'application/octet-stream' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'clayverse.stl';
+  a.click();
+}
+
+// ─────────────────────────────────────────────
+// Animation loop
+// ─────────────────────────────────────────────
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+// Boot
+init();
+</script>
+</body>
+</html>
